@@ -25,3 +25,11 @@
 Der Menüeintrag öffnet die bedienbare Vollbildtafel. `Ctrl+,` öffnet ihre Einstellungen, **×** schließt sie. Für den separaten Hintergrund unter bspwm/X11 starte `~/.local/bin/arch-prayer-board --wall`. Er bleibt von der Vollbildtafel unabhängig. Die Polybar-Leisten und Hardware-Regler des Beispielrechners gehören nicht zum Paket.
 
 Fehlen die Zeiten? `~/.local/bin/arch-prayer-board --refresh` prüft den Abruf im Terminal. Deine Einstellungen liegen in `~/.config/arch-prayer-board/`, heruntergeladene Zeitpläne in `~/.cache/arch-prayer-board/`. Die kompakte Zeitleiste (`--bar`) läuft auch unter Wayland. Leiste und Hintergrund wurden mit headless Sway geprüft; siehe [Plattformhinweise](PLATFORMS.md). Andere Distributionen sind nicht bestätigt.
+
+## Anzeige und Energie
+
+Rechtsklick auf freien Tafelhintergrund → **Anzeige und Energie**, alternativ über die Einstellungen im Abschnitt für Anzeige und Zeitplan. Ruhige Anzeige und Abdunkeln haben unabhängige Wartezeiten; **Nie** schaltet nur den jeweiligen Tafeltimer aus. Übernehmen speichert die Auswahl. Im Ruhemodus stoppen Regen und Animationsbilder, das Logo bleibt stehen, Lernkarten und Countdown-Sekunden verschwinden. Die Zeiten werden minütlich aktualisiert. Abdunkeln legt nur einen Schatten über die Tafel, ohne die Hardwarehelligkeit zu ändern.
+
+Jedes Tafelfenster misst nur Eingaben, die es selbst empfängt. Mausbewegung, Scrollen, Tastendruck, Klick oder zurückkehrender Fokus wecken die interaktive Tafel beim nächsten Sekundentakt; der erste Klick bleibt wirksam. Das Hintergrundbild nutzt dieselben Einstellungen, aber einen eigenen Timer. Ein durchklickbares Wayland-Hintergrundbild erhält keine Eingaben anderer Fenster. Zum Ablesen die interaktive Tafel öffnen oder für das Hintergrundbild **Nie** wählen. Die kompakte Leiste bleibt unverändert.
+
+Für echtes Abschalten öffnet die Schaltfläche unter GNOME oder Xfce lediglich die vorhandenen Energieeinstellungen. Dort je nach Angebot Netz-/Akkufrist oder Nie wählen; Änderungen gelten desktopweit, auch nach Programmende. Unter anderen Umgebungen, darunter Sway und Hyprland, die vorhandene Energieverwaltung nutzen. Die Tafel ändert weder DPMS noch Sperre oder Ruhezustand. Aufwecken und Entsperren steuern Desktop und Hardware.

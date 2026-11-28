@@ -276,6 +276,25 @@ def make_application(source,wall=False):
         def box(vertical=False,gap=0,equal=False):return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,spacing=px(gap) if gap else 0,homogeneous=equal)
         import board_controls as controls
         import cairo,time
+        power_path = directory / 'display-power.json'
+        power, render_idle = {}, [False, False]
+        last_input = [time.monotonic()]
+        def read_power():
+            try:
+                prefs = json.loads(power_path.read_text())
+                return prefs if isinstance(prefs, dict) else {}
+            except (ValueError, OSError):
+                return {}
+        power.update(read_power())
+        def activity(*_):
+            last_input[0] = time.monotonic()
+            return False
+        frozen = [0.]
+        def art_time():
+            return frozen[0] if render_idle[0] else time.monotonic()
+        win.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.SCROLL_MASK)
+        for signal in ('motion-notify-event','key-press-event','button-press-event','scroll-event','focus-in-event'):
+            win.connect(signal, activity)
         fxpath=Path.home()/'.config/arch-prayer-board/kunst.json';groups_fx=['Local time','Time left','Prayer times','Prayer names','Header','Headings','Number cards'];basefx=[0,100,8,100,0,0,'#ffe3a3'];fx={'bewegung':0,'tempo':3,'regen':[3,64,5,18,36,50,50,82,1,'#ffe3a3',20],'eigenfarbe':{},'bereiche':{g:basefx.copy() for g in groups_fx}};tiles={};targets=[]
         def readfx():
             try:
@@ -397,16 +416,16 @@ def make_application(source,wall=False):
         def geometry():
             x,y,size=art[1:4]
             if fx.get('bounce') and fx.get('animate_art',True):
-                size=min(size,round(min(geo.width,geo.height)*fx.get('bounce_size',38)/100));d=time.monotonic()*fx.get('bounce_speed',80);x=bounce_axis(x,size,geo.width,d);y=bounce_axis(y,size,geo.height,d*.73)
+                size=min(size,round(min(geo.width,geo.height)*fx.get('bounce_size',38)/100));d=art_time()*fx.get('bounce_speed',80);x=bounce_axis(x,size,geo.width,d);y=bounce_axis(y,size,geo.height,d*.73)
             return round(x),round(y),size
         def paintart(w,cr):
             mode,x,y,size,alpha,front,amount,color=art;x,y,size=geometry();color=controls.logo_color(color,fx.get('logo_brightness',100))
             if not mode or not alpha or (w==frontart)!=bool(front):return False
-            if fx.get('animate_art',True) and fx.get('logo_pulse'):alpha*=.80+.20*math.cos(time.monotonic()*fx['tempo']*.65)
-            phase=int(time.monotonic()*fx['tempo']/4);motion=fx['bewegung'] if fx.get('animate_art',True) else 0;phase=phase%10 if motion in (1,2,4) else 0;terminal_style=fx.get('terminal_logo',False);key=(mode,amount,color,phase,size,terminal_style)
+            if fx.get('animate_art',True) and fx.get('logo_pulse'):alpha*=.80+.20*math.cos(art_time()*fx['tempo']*.65)
+            phase=int(art_time()*fx['tempo']/4);motion=fx['bewegung'] if fx.get('animate_art',True) else 0;phase=phase%10 if motion in (1,2,4) else 0;terminal_style=fx.get('terminal_logo',False);key=(mode,amount,color,phase,size,terminal_style)
             if mode==5:
-                cr.translate(x,y);cr.rotate((time.monotonic()*fx['tempo']*.06)%(2*math.pi) if motion in (3,4) else 0);cr.translate(-size/2,-size/2);cr.scale(size,size);arch_outline(cr);cr.set_source_rgb(*rgbhex(color));cr.clip();
-                if motion>=5:cr.mask(wave_mask(cairo,motion,1,alpha/100,time.monotonic()/wave_seconds(fx),fx.get('wave_width',30)/100,fx.get('wave_contrast',66)/100))
+                cr.translate(x,y);cr.rotate((art_time()*fx['tempo']*.06)%(2*math.pi) if motion in (3,4) else 0);cr.translate(-size/2,-size/2);cr.scale(size,size);arch_outline(cr);cr.set_source_rgb(*rgbhex(color));cr.clip();
+                if motion>=5:cr.mask(wave_mask(cairo,motion,1,alpha/100,art_time()/wave_seconds(fx),fx.get('wave_width',30)/100,fx.get('wave_contrast',66)/100))
                 else:cr.paint_with_alpha(alpha/100)
                 return False
             if key not in cache:
@@ -420,8 +439,8 @@ def make_application(source,wall=False):
                     j,i=dots[(k*len(dots)+(k*131%amount))//amount];logo_cell(c,j,i,mode,motion,phase,rgb,1600/cols,1600/rows,terminal_style)
                 if len(cache)>=3:cache.clear()
                 cache[key]=surf
-            cr.translate(x,y);cr.rotate((time.monotonic()*fx['tempo']*.06)%(2*math.pi) if motion in (3,4) else 0);cr.translate(-size/2,-size/2);cr.set_source_surface(cache[key],0,0)
-            if motion>=5:cr.mask(wave_mask(cairo,motion,size,alpha/100,time.monotonic()/wave_seconds(fx),fx.get('wave_width',30)/100,fx.get('wave_contrast',66)/100))
+            cr.translate(x,y);cr.rotate((art_time()*fx['tempo']*.06)%(2*math.pi) if motion in (3,4) else 0);cr.translate(-size/2,-size/2);cr.set_source_surface(cache[key],0,0)
+            if motion>=5:cr.mask(wave_mask(cairo,motion,size,alpha/100,art_time()/wave_seconds(fx),fx.get('wave_width',30)/100,fx.get('wave_contrast',66)/100))
             else:cr.paint_with_alpha(alpha/100)
             return False
         baseart.connect('draw',lambda w,c:layer(w,c,paintart));frontart.connect_after('draw',lambda w,c:layer(w,c,paintart))
@@ -483,9 +502,10 @@ def make_application(source,wall=False):
         controls.add_rain_controls(Gtk,Gdk,rr,fx,rw,edgebtn,fps,writefx)
         rr.show_all()
         def rainpaint(w,cr):
+            if render_idle[0]:return False
             mode,cols,speed,size,alpha,xx,yy,area,front,color,trail=fx['regen'];
             if not mode or bool(front)!=(w==frontart):return False
-            W=w.get_allocated_width();H=w.get_allocated_height();edge=fx.get('rain_edge',True);area=100 if edge else area;fw=W*area/100 if edge else max(1,(W-2*px(48))*area/100);fh=H*area/100 if edge else max(1,(H-110)*area/100);cr.save();cr.translate((W-fw)*xx/100,(H-fh)*yy/100);cr.rectangle(0,0,fw,fh);cr.clip();cr.select_font_face('DejaVu Sans Mono');cr.set_font_size(size);rgb=tuple(int(color[k:k+2],16)/255 for k in (1,3,5));now=time.monotonic();
+            W=w.get_allocated_width();H=w.get_allocated_height();edge=fx.get('rain_edge',True);area=100 if edge else area;fw=W*area/100 if edge else max(1,(W-2*px(48))*area/100);fh=H*area/100 if edge else max(1,(H-110)*area/100);cr.save();cr.translate((W-fw)*xx/100,(H-fh)*yy/100);cr.rectangle(0,0,fw,fh);cr.clip();cr.select_font_face('DejaVu Sans Mono');cr.set_font_size(size);rgb=tuple(int(color[k:k+2],16)/255 for k in (1,3,5));now=art_time();
             for j in range(cols):
                 head=(now*(11+speed*12)*(0.75+(j*19%37)/52)+j*113)%(fh+size*trail);x=(j+.3)*fw/cols
                 for k in range(trail):
@@ -528,7 +548,7 @@ def make_application(source,wall=False):
         region=[cairo.Region()]
         def shape():
             if not win.get_realized():return
-            angle=(time.monotonic()*fx['tempo']*.06)%(2*math.pi) if fx.get('animate_art',True) and fx['bewegung'] in (3,4) else 0;pxx,pyy,sz=geometry();sig=(tuple(art[:6]),lc['mode'],round(angle,1),pxx,pyy,sz)
+            angle=(art_time()*fx['tempo']*.06)%(2*math.pi) if fx.get('animate_art',True) and fx['bewegung'] in (3,4) else 0;pxx,pyy,sz=geometry();sig=(tuple(art[:6]),lc['mode'],round(angle,1),pxx,pyy,sz)
             if sig==shape_sig[0]:return
             shape_sig[0]=sig;mask=cairo.ImageSurface(cairo.FORMAT_A1,geo.width,geo.height);cc=cairo.Context(mask)
             if art[0] and art[4] and lc['mode']:
@@ -551,6 +571,7 @@ def make_application(source,wall=False):
                 if e.button==1:open_target();return True
                 if e.button!=3:return False
                 menu=Gtk.Menu();toggle_motion=Gtk.CheckMenuItem(label=tr('Animate artwork'));readfx();toggle_motion.set_active(fx.get('animate_art',True));toggle_motion.connect('toggled',lambda item:(readfx(),fx.update(animate_art=item.get_active()),writefx()));menu.append(toggle_motion)
+                item=Gtk.MenuItem(label=tr('Display & power'));item.connect('activate',power_dialog);menu.append(item)
                 def change(**values):readfx();fx.update(values);writefx()
                 speedmenu=Gtk.Menu();entry=Gtk.MenuItem(label=tr('Wave speed'));entry.set_submenu(speedmenu);menu.append(entry)
                 for label,rate in [('Slow',20),('Normal',40),('Fast',75),('Very fast',120),('Maximum',180)]:
@@ -561,6 +582,9 @@ def make_application(source,wall=False):
                 economy=Gtk.CheckMenuItem(label=tr('CPU saver · logo and rain'));economy.set_active(fx.get('cpu_saver',False));economy.connect('toggled',lambda btn:change(cpu_saver=btn.get_active()));menu.append(economy);w._logo_menu=menu;menu.show_all();menu.popup_at_pointer(e);return True
             win.connect('button-press-event',wall_click)
         def frames():
+            if render_idle[0]:
+                frametimer[0]=0
+                return False
             shape()
             if fx['regen'][0] or (fx.get('animate_art',True) and (fx['bewegung'] or fx.get('logo_pulse') or fx.get('bounce'))):win.queue_draw()
             frametimer[0]=GLib.timeout_add(frame_ms(animation_fps(fx)),frames);return False
@@ -748,6 +772,18 @@ def make_application(source,wall=False):
                 except (OSError,ValueError,TypeError,IndexError):pass
         auto_card=[None,None]
         def update():
+            if wall:
+                power.clear(); power.update(read_power())
+            new = controls.idle_state(power, time.monotonic()-last_input[0])
+            transition = tuple(render_idle) != new
+            if transition:
+                if new[0] and not render_idle[0]:frozen[0]=time.monotonic()
+                render_idle[:] = new
+                exp.set_visible(not render_idle[0]); shape(); win.queue_draw()
+                if not render_idle[0] and not frametimer[0]: frames()
+            if render_idle[0] and not transition and getattr(win, '_quiet_minute', None) == int(time.time()//60):
+                return True
+            win._quiet_minute = int(time.time()//60)
             prev,prior=auto_card
             if prev is not None and cardst[prev].get_visible_child_name()=='answer':cardst[prev].set_visible_child_name(prior)
             auto_card[:]=[None,None];sync()
@@ -763,8 +799,10 @@ def make_application(source,wall=False):
                 clk.last_system=system;apply()
                 if system:clk.set_visible_child_name('arabisch' if system==1 else 'normal');count.set_visible(system==2);count_ar.set_visible(system==1)
             if system:count.set_visible(system==2);count_ar.set_visible(system==1)
-            calendar(snap.get('date'));put(clock,page.clock[:5]);put(clock_ar,page.clock[:5].translate(EASTERN));put(count,page.countdown);put(count_ar,page.countdown.translate(EASTERN));put(date_label,sysnum(short_date(snap['date']) if snap.get('date') else tr(page.date)));put(hijri,sysnum(snap.get('hijri','')))
-            put(citylabel,tr('Location'));sec=controls.card_index(snap['remaining'] if isinstance(snap.get('remaining'),int) else int(snap.get('clock','00:00:00')[-2:]),fx.get('card_boundary','zero'));card_second[0]=sec;strip.queue_draw();action=fx.get('second_card',1)
+            countdown = page.countdown.rsplit(':',1)[0] if render_idle[0] and page.countdown.count(':')==2 else page.countdown
+            calendar(snap.get('date'));put(clock,page.clock[:5]);put(clock_ar,page.clock[:5].translate(EASTERN));put(count,countdown);put(count_ar,countdown.translate(EASTERN));put(date_label,sysnum(short_date(snap['date']) if snap.get('date') else tr(page.date)));put(hijri,sysnum(snap.get('hijri','')))
+            put(citylabel,tr('Location'));sec=controls.card_index(snap['remaining'] if isinstance(snap.get('remaining'),int) else int(snap.get('clock','00:00:00')[-2:]),fx.get('card_boundary','zero'));card_second[0]=sec;action=0 if render_idle[0] else fx.get('second_card',1)
+            if not render_idle[0]:strip.queue_draw()
             for j,c in enumerate(cardst):
                 c.set_margin_top(0);c.set_margin_bottom(0)
                 ctx=c.get_parent().get_style_context();(ctx.add_class if j==sec and action in (1,3) else ctx.remove_class)('second-hit')
@@ -862,11 +900,40 @@ def make_application(source,wall=False):
                 elif logo and changed_color[0]:art[7]=saved_art_color;baseart.queue_draw();frontart.queue_draw()
                 active_preview.clear();previews.pop(key,None);badge();win.queue_draw();dlg.destroy()
             dlg.connect('response',apply);dlg.show_all()
+        def power_dialog(*_):
+            pop.popdown()
+            dlg=Gtk.Dialog(title=tr('Display & power'),transient_for=win,modal=True)
+            dlg.add_button(tr('Cancel'),Gtk.ResponseType.CANCEL);dlg.add_button(tr('Apply'),Gtk.ResponseType.OK)
+            area=dlg.get_content_area();pad(area,16,12);choices={}
+            for key,title in [('quiet','Quiet rendering after board inactivity'),('dim','Dim board after inactivity')]:
+                area.pack_start(Gtk.Label(label=tr(title),xalign=0),False,False,4)
+                combo=Gtk.ComboBoxText();choices[key]=combo
+                for n in controls.IDLE_MINUTES:combo.append(str(n),f'{n} min' if n else tr('Never'))
+                if not combo.set_active_id(str(power.get(key,0))):combo.set_active(0)
+                area.pack_start(combo,False,False,2)
+            desktop=os.getenv('XDG_CURRENT_DESKTOP','').lower().split(':')
+            cmd=(['gnome-control-center','power'] if 'gnome' in desktop else ['xfce4-power-manager-settings'] if 'xfce' in desktop else [])
+            system=Gtk.Button(label=tr('Display off / Never: desktop power settings'))
+            system.set_sensitive(bool(cmd and shutil.which(cmd[0])))
+            def open_system(*_):
+                try:subprocess.Popen(cmd)
+                except OSError:system.set_sensitive(False)
+            system.connect('clicked',open_system);area.pack_start(system,False,False,5)
+            def finish(_,response):
+                if response==Gtk.ResponseType.OK:
+                    power.update({k:int(c.get_active_id()) for k,c in choices.items()});store(power_path,power)
+                activity();dlg.destroy()
+            dlg.connect('response',finish);dlg.show_all()
+        def shade(w,cr):
+            if render_idle[1]:cr.set_source_rgba(0,0,0,.65);cr.paint()
+            return False
+        win.connect_after('draw',shade)
         def background_editor():
             dlg=Gtk.Dialog(title=tr('Edit background'),transient_for=win,modal=True);dlg.add_button(tr('Done'),Gtk.ResponseType.CLOSE);area=dlg.get_content_area();pad(area,14,10);row=box(gap=10);area.pack_start(row,False,False,3);row.pack_start(Gtk.Label(label=tr('Background color')),False,False,0);c=Gdk.RGBA();c.parse(palette['Background']);sw=WheelButton(rgba=c);row.pack_end(sw,False,False,0)
             def recolor(b):
                 c=b.get_rgba();palette['Background']='#%02x%02x%02x'%tuple(round(v*255) for v in (c.red,c.green,c.blue));store(palpath,palette);palcss();win.queue_draw()
             sw.connect('color-set',recolor);rr.reparent(area)
+            powerbtn=Gtk.Button(label=tr('Display & power'));area.pack_start(powerbtn,False,False,3);area.reorder_child(powerbtn,0);powerbtn.connect('clicked',lambda *_:(dlg.response(Gtk.ResponseType.CLOSE),power_dialog()))
             def finish(*_):rr.reparent(rp);dlg.destroy()
             dlg.connect('response',finish);dlg.show_all()
         def editclick(gesture,n,x,y):
@@ -882,7 +949,7 @@ def make_application(source,wall=False):
         if not wall:
             def route_event(ev,*_):
                 if ev.type==Gdk.EventType.BUTTON_PRESS and ev.button.button==3 and ev.get_window() and ev.get_window().get_toplevel()==win.get_window():
-                    _,wx,wy=win.get_window().get_origin();xx,yy=ev.get_root_coords()[-2:];
+                    activity();_,wx,wy=win.get_window().get_origin();xx,yy=ev.get_root_coords()[-2:];
                     if editclick(None,1,xx-wx,yy-wy):return
                 Gtk.main_do_event(ev)
             Gdk.Event.handler_set(route_event,None)
@@ -890,6 +957,7 @@ def make_application(source,wall=False):
         for duplicate in [rb,motionc.get_parent(),*[artwidgets[i].get_parent() for i in (0,3,4,6,7)]]:duplicate.set_no_show_all(True);duplicate.hide()
         saver=Gtk.CheckButton(label=tr('CPU saver · logo and rain'));saver.set_active(fx.get('cpu_saver',False));saver.connect('toggled',lambda btn:(readfx(),fx.update(cpu_saver=btn.get_active()),writefx()));panel.pack_start(saver,False,False,0)
         shortcut=Gtk.Button(label=tr('Edit Arch logo'));shortcut.connect('clicked',lambda *_:(pop.popdown(),editpart(win,'logo','','Arch logo')));panel.pack_start(shortcut,False,False,0)
+        powerbtn=Gtk.Button(label=tr('Display & power'));powerbtn.connect('clicked',power_dialog);panel.pack_start(powerbtn,False,False,0)
         ui.add_setting(Gtk, panel)
         groups_ui={};existing=list(panel.get_children())
         for heading in ('Board and language','Artwork and styles','Learning cards','Display and schedule'):
@@ -899,7 +967,7 @@ def make_application(source,wall=False):
             label=item.get_text() if isinstance(item,Gtk.Label) else '';group='Board and language'
             if item in (saver,shortcut,more,fxbtn,launchmenu,paints):group='Artwork and styles'
             if item in (scombo,below,texture,boundary_label,boundary_setting) or label in (tr('Seconds learning card'),tr('Seconds card lettering')):group='Learning cards'
-            if item in (edit,) or label.startswith('Monitor schedule'):group='Display and schedule'
+            if item in (edit,powerbtn) or label.startswith('Monitor schedule'):group='Display and schedule'
             item.reparent(groups_ui[group])
         hint=Gtk.Label(label=tr('Right-click the background for rain, or an item for its appearance.'));hint.set_line_wrap(True);panel.pack_end(hint,False,False,2);panel.show_all()
         win.show_all()
@@ -908,7 +976,7 @@ def make_application(source,wall=False):
             if mode=='x11':win.get_window().lower()
             win.get_window().set_pass_through(True)
         apply();update();timer=GLib.timeout_add_seconds(1,update)
-        def cleanup(*_):GLib.source_remove(frametimer[0]);GLib.source_remove(timer);Gtk.StyleContext.remove_provider_for_screen(screen,css)
+        def cleanup(*_):frametimer[0] and GLib.source_remove(frametimer[0]);GLib.source_remove(timer);Gtk.StyleContext.remove_provider_for_screen(screen,css)
         win.connect('destroy',cleanup)
         if not wall:win.present()
     app=Gtk.Application(application_id=('io.github.archprayerboard.Hintergrund' if wall else 'io.github.archprayerboard.Gebetszeiten'));app.connect('activate',activate);return app

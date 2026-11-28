@@ -12,18 +12,20 @@ A prayer timetable that sits behind your windows on an Arch Linux desktop. Open 
 
 ## Install on Linux
 
-Download `arch-prayer-board-0.2.0.tar.gz` and `SHA256SUMS` from the release into the same directory. This is a per-user **source package**, not a standalone binary. It needs system Python 3.10+, GTK 3, PyGObject with Cairo integration, Pycairo, curl, Node.js with ICU and timezone data. An Arabic font such as Amiri is recommended. On Arch, the core packages are `python`, `gtk3`, `python-gobject`, `python-cairo`, `curl`, `nodejs` and `tzdata`. Use your distribution’s equivalents on other systems.
+Download `arch-prayer-board-0.3.0.tar.gz` and `SHA256SUMS` from the release into the same directory. This is a per-user **source package**, not a standalone binary. It needs system Python 3.10+, GTK 3, PyGObject with Cairo integration, Pycairo, curl, Node.js with ICU and timezone data. An Arabic font such as Amiri is recommended. On Arch, the core packages are `python`, `gtk3`, `python-gobject`, `python-cairo`, `curl`, `nodejs` and `tzdata`. Use your distribution’s equivalents on other systems.
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf arch-prayer-board-0.2.0.tar.gz
-cd arch-prayer-board-0.2.0
+tar -xzf arch-prayer-board-0.3.0.tar.gz
+cd arch-prayer-board-0.3.0
 sh install.sh
 ```
 
 Run the installer as your desktop user, without sudo. Open **Arch Prayer Board** in your applications menu or run `~/.local/bin/arch-prayer-board`. The first launch needs internet access to fetch verified times. Later launches can use the cached timetable while it covers the current date. If the board shows no times, run `~/.local/bin/arch-prayer-board --refresh` to retry.
 
-## What changed in 0.2.0
+## What changed in 0.3.0
+
+Right-click empty board space → **Display & power** for independent quiet-rendering and dim timers. Both default to **Never**. Physical display timeout stays with your desktop. See [timers and wake behaviour](docs/GUIDE.md#display--power).
 
 Choose **Settings → Board and language → Interface language** for English or German. **Learning cards → Card at tens boundaries** selects zero, ten or alternating cards; the final zero remains zero. Right-click the logo to adjust its brightness independently, or right-click the background to load, name or reset a rain preset. The compact `--bar` and passive `--wall` can run alongside the interactive board.
 

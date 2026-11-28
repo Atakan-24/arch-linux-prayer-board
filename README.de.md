@@ -27,6 +27,8 @@ Im Screenshot ist **Dhuhr um 11:50** der nächste Eintrag. Er steht in klarer Sc
 
 ## Installation unter Linux
 
-Das Paket und die Prüfsumme stehen unter [Releases](../../releases/latest). Lade `arch-prayer-board-0.2.0.tar.gz` und `SHA256SUMS` in denselben Ordner, prüfe sie mit `sha256sum -c SHA256SUMS`, entpacke das Archiv und führe dort als normaler Desktop-Nutzer `sh install.sh` aus. Starte `~/.local/bin/arch-prayer-board`. Für ein Upgrade entferne zuvor die drei Programmdateipfade aus der Deinstallationsanleitung; Einstellungen und Cache können bleiben.
+Rechtsklick auf den freien Tafelhintergrund → **Anzeige und Energie**: Ruhige Anzeige und Abdunkeln haben getrennte Timer und sind zunächst aus. [Bedienung und Aufwecken](docs/GUIDE.de.md#anzeige-und-energie).
+
+Das Paket und die Prüfsumme stehen unter [Releases](../../releases/latest). Lade `arch-prayer-board-0.3.0.tar.gz` und `SHA256SUMS` in denselben Ordner, prüfe sie mit `sha256sum -c SHA256SUMS`, entpacke das Archiv und führe dort als normaler Desktop-Nutzer `sh install.sh` aus. Starte `~/.local/bin/arch-prayer-board`. Für ein Upgrade entferne zuvor die drei Programmdateipfade aus der Deinstallationsanleitung; Einstellungen und Cache können bleiben.
 
 Unter **Settings → Board and language → Interface language** kannst du auf Deutsch umschalten. Bei den Lernkarten kannst du an Zehnergrenzen null, zehn oder einen Wechsel anzeigen lassen. Ein Rechtsklick auf das Logo ändert seine Helligkeit, ein Rechtsklick auf den Hintergrund lädt oder speichert Regenprofile. `--bar` öffnet die kompakte Zeitleiste, `--wall` den separaten Hintergrund. Voraussetzungen und Deinstallation: [englische Anleitung](README.md#install-on-linux). Getestet auf Arch Linux mit X11; die Polybar-Leisten und die persönlichen Hardware-Regler gehören nicht zum Paket.

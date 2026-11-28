@@ -39,6 +39,28 @@ def separate_application(test):
 
 @unittest.skipUnless(Gtk and os.getenv('DISPLAY'), 'requires GTK 3 and an isolated X display')
 class BoardLanguage(unittest.TestCase):
+    @separate_application
+    def test_quiet_render_and_wake(self):
+        import time
+        import view
+        from gi.repository import GLib
+        snap=dict(date='2026-11-28',clock='04:00:00',available=True,rows=[('Fajr','04:12')],next_label='Fajr',next_time='04:12',remaining=720,phase='normal')
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, HOME=tmp), patch('time.monotonic',return_value=10.) as now:
+            app=view.make_application(lambda:snap);app.register(None);app.activate();win=app.get_active_window()
+            def tick():
+                loop=GLib.MainLoop();GLib.timeout_add(1700,lambda:(loop.quit(),False)[1]);loop.run()
+            try:
+                nodes=list(widgets(win));cards=next(w for w in nodes if isinstance(w,Gtk.Expander) and w.get_label_widget() and w.get_accessible().get_name()=='الْأَرْقَام')
+                count=next(w for w in nodes if getattr(w,'countdown',False) and not w.eastern)
+                self.assertEqual(count.get_text(),'00:12:00');self.assertTrue(cards.get_visible())
+                next(w for w in nodes if isinstance(w,Gtk.Button) and w.get_label()=='Display & power').clicked()
+                dlg=next(w for w in Gtk.Window.list_toplevels() if w.get_title()=='Display & power');next(w for w in widgets(dlg) if isinstance(w,Gtk.ComboBoxText)).set_active_id('1');dlg.response(Gtk.ResponseType.OK)
+                tick();now.return_value+=61;tick();self.assertFalse(cards.get_visible());self.assertEqual(count.get_text(),'00:12')
+                from gi.repository import Gdk
+                win.emit('motion-notify-event',Gdk.Event.new(Gdk.EventType.MOTION_NOTIFY));tick()
+                self.assertTrue(cards.get_visible());self.assertEqual(count.get_text(),'00:12:00')
+            finally:win.destroy()
+
     def test_language_reload_preserves_overlay_mode(self):
         import subprocess
         probe = '''import sys

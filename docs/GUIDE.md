@@ -69,3 +69,11 @@ Go to **Settings → Artwork and styles → Colors and Desert Style**. Type a ne
 | `install.sh`, `arch-prayer-board` | Per-user installation and launcher. `--location` opens only the city picker; `--refresh` fetches fresh times. |
 | `~/.config/arch-prayer-board/` | Your settings. Back up this directory for a fuller settings backup than a named style. |
 | `~/.cache/arch-prayer-board/` | Downloaded timetables, separate from your preferences. |
+
+## Display & power
+
+Right-click empty space on the interactive board → **Display & power**, or use **Settings → Display and schedule → Display & power**. Choose a separate delay for each timer and Apply; **Never** disables that board timer only. Quiet rendering stops animation frames and rain, freezes the logo, hides the learning cards, and displays hours and minutes instead of countdown seconds. Timetable data refreshes once per minute while quiet. Dim draws a dark shade over the board only; it does not reduce hardware backlight intensity.
+
+Inactivity is time since input **received by that board window**, not since the last input anywhere on the desktop. Pointer movement, scrolling, a key, a click or focus returning restores the interactive board on its next one-second check; the first input still performs its normal action. Wallpaper uses the same settings but its own timer. A pass-through Wayland wallpaper does not see input to other apps; use the interactive board or select Never to restore normal wallpaper rendering. The compact bar is unchanged.
+
+For **physical display off / Never**, the button opens the installed GNOME or Xfce power settings only in that desktop. Choose the relevant AC or battery timeout there if offered; changes apply desktop-wide and can outlast the board. Elsewhere (including Sway/Hyprland), use the desktop or compositor’s existing idle configuration. The board never sets DPMS, disables locking or suspend, or installs an idle daemon. Physical wake and unlocking are controlled by the desktop/hardware, not by the board.

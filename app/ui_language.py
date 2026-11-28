@@ -59,6 +59,11 @@ def _catalog(source: str) -> dict[str, str]:
 
 
 DE = _catalog('''Time|Uhrzeit
+Display & power|Anzeige und Energie
+Quiet rendering after board inactivity|Ruhige Anzeige bei inaktiver Tafel
+Dim board after inactivity|Tafel bei Inaktivität abdunkeln
+Display off / Never: desktop power settings|Bildschirm aus / Nie: Energieeinstellungen des Desktops
+Never|Nie
 Left|Verbleibend
 Country|Land
 City|Stadt

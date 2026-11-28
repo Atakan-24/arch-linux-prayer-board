@@ -8,6 +8,16 @@ BUILTINS = {'Earlier': ([3,64,5,18,36,50,50,82,1,'#ffe3a3',20], True, 24),
             'Current': ([2,36,1,31,50,72,25,100,0,'#b77100',13], True, 18)}
 
 
+IDLE_MINUTES = (0, 1, 2, 5, 10, 15, 30, 60)
+
+
+def idle_state(settings, elapsed):
+    def due(name):
+        value = settings.get(name, 0)
+        return type(value) is int and value in IDLE_MINUTES and value > 0 and elapsed >= value * 60
+    return due('quiet'), due('dim')
+
+
 def card_index(seconds, mode='zero'):
     seconds = max(0, seconds)
     digit = seconds % 10
