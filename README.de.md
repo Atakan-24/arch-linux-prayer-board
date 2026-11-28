@@ -6,6 +6,10 @@ Eine Gebetstafel für den Arch-Linux-Desktop: Im Hintergrund laufen die Gebetsze
 
 Im Screenshot ist **Dhuhr um 11:50** der nächste Eintrag. Er steht in klarer Schrift, während die übrigen Zeiten aus kleinen Ziffern bestehen. Links zeigt **Left** die verbleibende Zeit und **Time** die Ortszeit. Unten deckt die Tafel passend zur letzten Countdown-Ziffer eine arabische Lernkarte auf.
 
+## Handbuch
+
+[Bedienung und Anpassung](docs/GUIDE.de.md) · [Technischer Aufbau (Englisch)](docs/GUIDE.md#where-things-live)
+
 ## Land und Stadt wählen
 
 1. Oben links in der Leiste **Prayer Time** anklicken.
