@@ -1,26 +1,35 @@
-# Arch Linux · Prayer Board
+# Arch Linux Prayer Board
 
-Eine Gebetstafel für den Arch-Linux-Desktop: Im Hintergrund laufen die Gebetszeiten mit, vor der Tafel kannst du ganz normal arbeiten. Über **Prayer Time** in der oberen Leiste öffnest du die bedienbare Vollbildansicht.
+[Deutsch](README.de.md) · [Download for Linux](../../releases/latest)
 
-![Gebetstafel mit Countdown links, goldenem Arch-Logo aus Ziffern in der Mitte und den Gebetszeiten rechts](images/board.png)
+A prayer timetable that sits behind your windows on an Arch Linux desktop. Open the full-screen board to change location, read the countdown or practise Arabic numerals. The timetable comes from the Fazilet Calendar; Cairo is the initial city.
 
-Im Screenshot ist **Dhuhr um 11:50** der nächste Eintrag. Er steht in klarer Schrift, während die übrigen Zeiten aus kleinen Ziffern bestehen. Links zeigt **Left** die verbleibende Zeit und **Time** die Ortszeit. Unten deckt die Tafel passend zur letzten Countdown-Ziffer eine arabische Lernkarte auf.
+![Full-screen prayer board: time remaining on the left, an Arch logo drawn with digits in the centre and seven daily times on the right](images/board.png)
 
-## Land und Stadt wählen
+## Install on Linux
 
-1. Oben links in der Leiste **Prayer Time** anklicken.
-2. In der Tafel **Location** öffnen. Die Auswahl zeigt zuerst den gespeicherten Ort, hier **Egypt · Cairo**.
-3. **Country** und **City** wählen und mit **Apply** bestätigen. Die Tafel prüft den Fazilet-Zeitplan, bevor sie den neuen Ort übernimmt.
+Download `arch-prayer-board-0.1.0.tar.gz` and `SHA256SUMS` from the release into the same directory. This is a per-user **source package**, not a standalone binary. It needs system Python 3.10+, GTK 3, PyGObject with Cairo integration, Pycairo, curl, Node.js with ICU and timezone data. An Arabic font such as Amiri is recommended. On Arch, the core packages are `python`, `gtk3`, `python-gobject`, `python-cairo`, `curl`, `nodejs` and `tzdata`. Use your distribution’s equivalents on other systems.
 
-![Standortauswahl mit Egypt und Cairo sowie der Schaltfläche Apply](images/location.png)
+```sh
+sha256sum -c SHA256SUMS
+tar -xzf arch-prayer-board-0.1.0.tar.gz
+cd arch-prayer-board-0.1.0
+sh install.sh
+```
 
-## Logo und Zahlenregen
+Run the installer as your desktop user, without sudo. Open **Arch Prayer Board** in your applications menu or run `~/.local/bin/arch-prayer-board`. The first launch needs internet access to fetch verified times. Later launches can use the cached timetable while it covers the current date. If the board shows no times, run `~/.local/bin/arch-prayer-board --refresh` to retry.
 
-- **Linksklick aufs Arch-Logo:** Öffnet in diesem Setup Hermes Desktop statt eines Terminals.
-- **Rechtsklick aufs Logo:** Die Geschwindigkeit der Lichtwelle lässt sich unabhängig vom Regen ändern. Optional wandert das Logo über den Bildschirm und prallt an den Rändern ab.
-- **CPU saver · logo and rain:** Begrenzt beide Animationen auf höchstens acht Bilder pro Sekunde, ohne den Countdown zu verlangsamen.
-- **Gebetsnamen:** Ein Klick wechselt zwischen vokalisierter arabischer Schrift und Umschrift, etwa الشُّرُوق und Schurūq.
+## Using the board
 
-## Zum Setup
+- **Location** shows the current country and city. Select both and click **Apply**. The board checks the new timetable before switching.
+- **Left** counts down to the next entry; **Time** shows local time for the selected city. Click a prayer name to switch between Arabic and transliteration.
+- Right-click the logo to edit its appearance and movement. The wave moves through the logo; bounce moves the entire logo. **CPU saver** caps animation at eight frames per second and leaves the clock alone.
+- For the passive wallpaper on **bspwm/X11**, run `~/.local/bin/arch-prayer-board --wall`. Close it by stopping the command. The normal board opens separately. Wallpaper layering is not verified on other window managers or Wayland.
 
-Aufgenommen auf einem Beelink mit **Arch Linux, bspwm, X11 und Polybar** bei 1920 × 1080. Die Tafel verwendet Python, GTK 3 und Cairo; die Gebetszeiten stammen vom Fazilet-Kalender. Dieses Repository dokumentiert das laufende Setup mit echten Screenshots. Es enthält keinen Installer und setzt keine Unterstützung für Wayland voraus.
+<img src="images/location.png" alt="Location chooser with Egypt and Cairo selected" width="560">
+
+The screenshots show a customised desktop. Its Polybar buttons, Hermes launcher assignment and monitor controls are not installed. The package does not change your shell, compositor, power settings or login startup.
+
+## Uninstall
+
+Remove `~/.local/bin/arch-prayer-board`, `~/.local/share/applications/arch-prayer-board.desktop` and the application directory `~/.local/share/arch-prayer-board`. Preferences in `~/.config/arch-prayer-board` and cached times in `~/.cache/arch-prayer-board` can be retained for a reinstall.

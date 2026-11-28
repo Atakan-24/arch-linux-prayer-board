@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+app="$HOME/.local/share/arch-prayer-board"
+case "${1:-}" in
+ --refresh) exec /usr/bin/python3 "$app/data.py" refresh;;
+ --location) exec /usr/bin/python3 "$app/city-picker.py";;
+ --wall|'') ;;
+ *) echo 'Options: --wall, --location, --refresh' >&2;exit 2;;
+esac
+# Refresh without delaying the window. Never discard a valid cache on failure.
+( /usr/bin/python3 - "$app" <<'PY'
+import sys,time
+sys.path.insert(0,sys.argv[1]);import data
+if not data.CACHE.exists() or time.time()-data.CACHE.stat().st_mtime>21600 or not data.snapshot()['available']:data.refresh()
+PY
+) &
+exec /usr/bin/python3 "$app/view.py" "$@"
