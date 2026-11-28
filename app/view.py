@@ -6,6 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime
 import json, subprocess
+from ui_language import tr
+import ui_language as ui
 from pathlib import Path
 from functools import lru_cache
 from datetime import timedelta
@@ -18,7 +20,7 @@ def live_color_button(Gtk,Gdk):
     import colorsys
     class WheelButton(Gtk.ColorButton):
         def do_clicked(self):
-            parent=self.get_toplevel();pop=Gtk.Dialog(title='Color studio',transient_for=parent,modal=True);pop.set_destroy_with_parent(True);pop.add_button('Done',Gtk.ResponseType.OK);box=pop.get_content_area();box.set_border_width(10);tabs=Gtk.Notebook();box.add(tabs);square=Gtk.ColorChooserWidget();square.set_use_alpha(False);square.set_property('show-editor',True);square.get_accessible().set_name('Color square');tabs.append_page(square,Gtk.Label(label='Square'));wheel=Gtk.HSV();wheel.set_metrics(262,24);wheel.set_size_request(280,280);wheel.get_accessible().set_name('Live color wheel');tabs.append_page(wheel,Gtk.Label(label='Wheel'));c=self.get_rgba();square.set_rgba(c);wheel.set_color(*colorsys.rgb_to_hsv(c.red,c.green,c.blue));busy=[False]
+            parent=self.get_toplevel();pop=Gtk.Dialog(title=tr('Color studio'),transient_for=parent,modal=True);pop.set_destroy_with_parent(True);pop.add_button(tr('Done'),Gtk.ResponseType.OK);box=pop.get_content_area();box.set_border_width(10);tabs=Gtk.Notebook();box.add(tabs);square=Gtk.ColorChooserWidget();square.set_use_alpha(False);square.set_property('show-editor',True);square.get_accessible().set_name(tr('Color square'));tabs.append_page(square,Gtk.Label(label=tr('Square')));wheel=Gtk.HSV();wheel.set_metrics(262,24);wheel.set_size_request(280,280);wheel.get_accessible().set_name(tr('Live color wheel'));tabs.append_page(wheel,Gtk.Label(label=tr('Wheel')));c=self.get_rgba();square.set_rgba(c);wheel.set_color(*colorsys.rgb_to_hsv(c.red,c.green,c.blue));busy=[False]
             def changed(source,*_):
                 if busy[0]:return
                 busy[0]=True
@@ -29,7 +31,7 @@ def live_color_button(Gtk,Gdk):
                         c=square.get_rgba();wheel.set_color(*colorsys.rgb_to_hsv(c.red,c.green,c.blue))
                     self.set_rgba(c);self.emit('color-set')
                 finally:busy[0]=False
-            pip=Gtk.Button(label='Pick from screen');box.pack_start(pip,False,False,2)
+            pip=Gtk.Button(label=tr('Pick from screen'));box.pack_start(pip,False,False,2)
             def eyedrop(*_):
                 try:raw=subprocess.run(['/usr/bin/xcolor','-f','hex'],capture_output=True,text=True,timeout=45).stdout.strip().lstrip('#')
                 except (OSError,subprocess.TimeoutExpired):return
@@ -121,6 +123,7 @@ class Page:
 
 def short_date(iso):
     d=date.fromisoformat(iso)
+    if ui.LANGUAGE=='de':return ui.german_date(d)
     return f"{('Mon','Tue','Wed','Thu','Fri','Sat','Sun')[d.weekday()]} {d.day} {('Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec')[d.month-1]} {d.year}"
 
 
@@ -232,7 +235,7 @@ window.kairo, .kairo { background-color: #000; background-image: none; }
 
 def make_application(source,wall=False):
     import os
-    os.environ['LANGUAGE']='en'
+    os.environ['LANGUAGE']=ui.LANGUAGE
     import gi
     gi.require_version('Gtk','3.0');gi.require_version('Gdk','3.0')
     gi.require_version('PangoCairo','1.0')
@@ -246,10 +249,15 @@ def make_application(source,wall=False):
         import data as citydata
         old=app.get_active_window()
         if old:
-            old.fullscreen();old.present();return
-        win=style(Gtk.ApplicationWindow(application=app,title='Prayer Times · Cairo'),'kairo');win.set_decorated(False)
+            if not wall:old.fullscreen();old.present()
+            return
+        win=style(Gtk.ApplicationWindow(application=app,title=tr('Prayer Times · ')+tr(citydata.CITY)),'kairo');win.set_decorated(False)
         if wall:
-            win.set_title('Prayer Board · Wallpaper');win.set_type_hint(Gdk.WindowTypeHint.DESKTOP);win.set_keep_below(True);win.set_accept_focus(False);win.set_focus_on_map(False);win.set_skip_taskbar_hint(True);win.set_skip_pager_hint(True);win.stick();win.connect('realize',lambda w:w.get_window().set_pass_through(True))
+            from board_platform import backend, configure, restack_bspwm, wallpaper_supported
+            mode,shell=backend(win.get_display())
+            if not wallpaper_supported(win,mode):
+                print('Wallpaper unavailable: no safe desktop layer. Use --bar instead.',file=sys.stderr);win.destroy();return
+            win.set_title(tr('Prayer Board · Wallpaper'));configure(win,'wall',mode,shell)
         disp=win.get_display(); mon=disp.get_primary_monitor() or disp.get_monitor(0); geo=mon.get_geometry(); scale=min(geo.width/1920,geo.height/1080)*(.82 if wall else .87)
         def px(n):return max(1,round(n*scale))
         css=Gtk.CssProvider();css.load_from_data(re.sub(r'\d+(?=px)',lambda m:str(px(int(m[0]))),CSS).encode()); screen=win.get_screen(); Gtk.StyleContext.add_provider_for_screen(screen,css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -266,6 +274,7 @@ def make_application(source,wall=False):
             directory.mkdir(exist_ok=True,parents=True);tmp=p.with_suffix('.part');tmp.write_text(json.dumps(v));tmp.replace(p)
         readpal();palcss()
         def box(vertical=False,gap=0,equal=False):return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,spacing=px(gap) if gap else 0,homogeneous=equal)
+        import board_controls as controls
         import cairo,time
         fxpath=Path.home()/'.config/arch-prayer-board/kunst.json';groups_fx=['Local time','Time left','Prayer times','Prayer names','Header','Headings','Number cards'];basefx=[0,100,8,100,0,0,'#ffe3a3'];fx={'bewegung':0,'tempo':3,'regen':[3,64,5,18,36,50,50,82,1,'#ffe3a3',20],'eigenfarbe':{},'bereiche':{g:basefx.copy() for g in groups_fx}};tiles={};targets=[]
         def readfx():
@@ -321,7 +330,7 @@ def make_application(source,wall=False):
                 pat=cairo.SurfacePattern(tile);pat.set_extend(cairo.EXTEND_REPEAT);tiles[key]=pat
             cr.set_source(tiles[key]);cr.paint_with_alpha(opacity/100);cr.restore()
         def lbl(cls,text='',align=.5):
-            w=style(Gtk.Label(label=text),cls);w.set_xalign(align);g='Prayer names' if cls in ('arabname','pname') else 'Number cards' if cls.startswith(('quiz','legend')) else 'Headings' if cls.startswith('time-title') else 'Header'
+            w=style(Gtk.Label(label=tr(text)),cls);w.set_xalign(align);g='Prayer names' if cls in ('arabname','pname') else 'Number cards' if cls.startswith(('quiz','legend')) else 'Headings' if cls.startswith('time-title') else 'Header'
             tag(w,g,cls,text or g)
             def drawlabel(o,cr):
                 if not (g=='Number cards' and fx.get('card_texture')) and not ((fx.get('prayer_accents',False) or fx.get('next_color') or active_preview) and parts[o][0] in activekeys) and not (parts[o][0] in activekeys and parts[o][0] in fx.get('next_fill',{})) and not custom(parts[o][0]) and not fx['bereiche'][g][0] and not fx.get('eigenfarbe',{}).get(g):return False
@@ -353,22 +362,22 @@ def make_application(source,wall=False):
         citylabel=lbl('title','Location',0)
         if wall:header.pack_start(citylabel,False,False,0)
         else:
-            locbtn=style(Gtk.Button(),'switch');locbtn.set_relief(Gtk.ReliefStyle.NONE);locbtn.get_accessible().set_name('Location');locbtn.set_tooltip_text('Choose country and city');locbtn.add(citylabel);locbtn.connect('clicked',lambda *_:subprocess.Popen([sys.executable,str(Path(__file__).with_name('city-picker.py'))]));header.pack_start(locbtn,False,False,0)
+            locbtn=style(Gtk.Button(),'switch');locbtn.set_relief(Gtk.ReliefStyle.NONE);locbtn.get_accessible().set_name(tr('Location'));locbtn.set_tooltip_text(tr('Choose country and city'));locbtn.add(citylabel);locbtn.connect('clicked',lambda *_:subprocess.Popen([sys.executable,str(Path(__file__).with_name('city-picker.py'))]));header.pack_start(locbtn,False,False,0)
         date_label=lbl('cal');header.pack_start(date_label,False,False,0);eventbtn=style(Gtk.MenuButton(),'eventbtn');header.pack_start(eventbtn,False,False,0);eventbtn.set_halign(Gtk.Align.START);header.pack_start(box(),True,True,0);hijri=lbl('hijri');header.pack_start(hijri,False,False,0)
-        close=style(Gtk.Button(label='×'),'close-view');close.set_tooltip_text('Close');close.get_accessible().set_name('Close');close.set_valign(Gtk.Align.CENTER);close.connect('clicked',lambda *_:win.close());header.pack_end(close,False,False,0);root.pack_start(line(),False,False,0)
-        gear=style(Gtk.MenuButton(label='⚙'),'gear');gear.get_accessible().set_name('Settings');gear.set_tooltip_text('Display settings');header.pack_end(gear,False,False,0);pop=Gtk.Popover.new(gear);gear.set_popover(pop);panel=box(True,10);pad(panel,18,16);pop.add(panel)
+        close=style(Gtk.Button(label=tr('×')),'close-view');close.set_tooltip_text(tr('Close'));close.get_accessible().set_name(tr('Close'));close.set_valign(Gtk.Align.CENTER);close.connect('clicked',lambda *_:win.close());header.pack_end(close,False,False,0);root.pack_start(line(),False,False,0)
+        gear=style(Gtk.MenuButton(label=tr('⚙')),'gear');gear.get_accessible().set_name(tr('Settings'));gear.set_tooltip_text(tr('Display settings'));header.pack_end(gear,False,False,0);pop=Gtk.Popover.new(gear);gear.set_popover(pop);panel=box(True,10);pad(panel,18,16);pop.add(panel)
         path=Path.home()/'.config/arch-prayer-board/anzeige.json';defaults=[0,4,0];opts=defaults.copy();combos=[];groups=[('Prayer time numerals',['Manual · click each time','Next in Arabic-Indic · others Western','Next in Western · others Arabic-Indic']),('Prayer names and layout',['Both · standard order','Both · reverse order','Arabic only · larger','Latin script only · larger','Time on the right · click name for Arabic or transliteration']),('Countdown display',['Both · standard order','Both · reverse order','Arabic only · larger','Western numerals only · larger'])]
         try:
             saved=json.loads(path.read_text());assert len(saved)==3 and all(type(x) is int and 0<=x<len(g[1]) for x,g in zip(saved,groups));opts[:]=saved
         except (OSError,ValueError,TypeError,AssertionError):pass
         def choose(c,i):
             opts[i]=c.get_active();path.parent.mkdir(parents=True,exist_ok=True);tmp=path.with_suffix('.tmp');tmp.write_text(json.dumps(opts));tmp.replace(path);apply();update()
-        lang=Gtk.ComboBoxText();lang.get_accessible().set_name('Prayer name language');[lang.append_text(t) for t in ('Arabic · click to switch','Transliteration for next prayer · Arabic otherwise','Arabic for next prayer · transliteration otherwise')];lang.set_active(fx.get('name_language',1));lang.connect('changed',lambda w:(fx.update(name_language=w.get_active()),writefx(),update()));panel.pack_start(Gtk.Label(label='Prayer name language'),False,False,0);panel.pack_start(lang,False,False,0)
-        advanced=Gtk.Expander(label='Advanced prayer-name layouts');advancedbox=box(True,4);advanced.add(advancedbox);panel.pack_start(advanced,False,False,0)
+        lang=Gtk.ComboBoxText();lang.get_accessible().set_name(tr('Prayer name language'));[lang.append_text(tr(t)) for t in ('Arabic · click to switch','Transliteration for next prayer · Arabic otherwise','Arabic for next prayer · transliteration otherwise')];lang.set_active(fx.get('name_language',1));lang.connect('changed',lambda w:(fx.update(name_language=w.get_active()),writefx(),update()));panel.pack_start(Gtk.Label(label=tr('Prayer name language')),False,False,0);panel.pack_start(lang,False,False,0)
+        advanced=Gtk.Expander(label=tr('Advanced prayer-name layouts'));advancedbox=box(True,4);advanced.add(advancedbox);panel.pack_start(advanced,False,False,0)
         for i,(title,values) in enumerate(groups):
             parent=advancedbox if i==1 else panel
-            parent.pack_start(Gtk.Label(label=title),False,False,0);c=Gtk.ComboBoxText();c.get_accessible().set_name(title)
-            for text in values:c.append_text(text)
+            parent.pack_start(Gtk.Label(label=tr(title)),False,False,0);c=Gtk.ComboBoxText();c.get_accessible().set_name(tr(title))
+            for text in values:c.append_text(tr(text))
             c.set_active(opts[i]);c.connect('changed',choose,i);parent.pack_start(c,False,False,0);combos.append(c)
         import cairo
         from gi.repository import GdkPixbuf
@@ -391,7 +400,7 @@ def make_application(source,wall=False):
                 size=min(size,round(min(geo.width,geo.height)*fx.get('bounce_size',38)/100));d=time.monotonic()*fx.get('bounce_speed',80);x=bounce_axis(x,size,geo.width,d);y=bounce_axis(y,size,geo.height,d*.73)
             return round(x),round(y),size
         def paintart(w,cr):
-            mode,x,y,size,alpha,front,amount,color=art;x,y,size=geometry()
+            mode,x,y,size,alpha,front,amount,color=art;x,y,size=geometry();color=controls.logo_color(color,fx.get('logo_brightness',100))
             if not mode or not alpha or (w==frontart)!=bool(front):return False
             if fx.get('animate_art',True) and fx.get('logo_pulse'):alpha*=.80+.20*math.cos(time.monotonic()*fx['tempo']*.65)
             phase=int(time.monotonic()*fx['tempo']/4);motion=fx['bewegung'] if fx.get('animate_art',True) else 0;phase=phase%10 if motion in (1,2,4) else 0;terminal_style=fx.get('terminal_logo',False);key=(mode,amount,color,phase,size,terminal_style)
@@ -416,37 +425,37 @@ def make_application(source,wall=False):
             else:cr.paint_with_alpha(alpha/100)
             return False
         baseart.connect('draw',lambda w,c:layer(w,c,paintart));frontart.connect_after('draw',lambda w,c:layer(w,c,paintart))
-        more=Gtk.MenuButton(label='Arch artwork, brightness and keyboard…');panel.pack_start(more,False,False,0);extras=Gtk.Popover.new(more);more.set_popover(extras);ap=box(True,6);pad(ap,14,10);extras.add(ap)
+        more=Gtk.MenuButton(label=tr('Arch artwork, brightness and keyboard…'));panel.pack_start(more,False,False,0);extras=Gtk.Popover.new(more);more.set_popover(extras);ap=box(True,6);pad(ap,14,10);extras.add(ap)
         def artchange(widget,i,combo):
             art[i]=('#%02x%02x%02x'%tuple(round(v*255) for v in (widget.get_rgba().red,widget.get_rgba().green,widget.get_rgba().blue))) if i==7 else widget.get_active() if combo else round(widget.get_value());artpath.parent.mkdir(exist_ok=True,parents=True);tmp=artpath.with_suffix('.tmp');tmp.write_text(json.dumps(art));tmp.replace(artpath);baseart.queue_draw();frontart.queue_draw()
         artwidgets=[]
         for i,(title,choices) in enumerate([('Arch artwork',['Off','Western · 0123','Arabic-Indic · ٠١٢٣','Mixed','Squares · □□□','Solid logo']),('Center X (px)',None),('Center Y (px)',None),('Size (px)',None),('Opacity',None),('Layer',['Behind the times','In front of the times']),('Number of digits',None),('Artwork color',None)]):
-            row=box(gap=10);ap.pack_start(row,False,False,0);row.pack_start(Gtk.Label(label=title),False,False,0)
+            row=box(gap=10);ap.pack_start(row,False,False,0);row.pack_start(Gtk.Label(label=tr(title)),False,False,0)
             if choices:
                 control=Gtk.ComboBoxText()
-                for item in choices:control.append_text(item)
+                for item in choices:control.append_text(tr(item))
                 control.set_active(art[i]);control.connect('changed',artchange,i,True)
             elif i==7:
                 rgba=Gdk.RGBA();rgba.parse(art[i]);control=WheelButton(rgba=rgba);control.set_property('show-editor',True);control.connect('color-set',artchange,i,False)
             else:
                 lo,hi={1:(0,geo.width),2:(0,geo.height),3:(100,2200),4:(0,100),6:(100,12000)}[i];control=Gtk.SpinButton.new_with_range(lo,hi,10 if i in (3,6) else 1);control.set_value(art[i]);control.set_size_request(170,-1);control.connect('value-changed',artchange,i,False)
-            artwidgets.append(control);control.get_accessible().set_name(title);row.pack_end(control,True,True,0)
+            artwidgets.append(control);control.get_accessible().set_name(tr(title));row.pack_end(control,True,True,0)
         drag=Gtk.GestureDrag.new(win);drag.set_propagation_phase(Gtk.PropagationPhase.NONE);origin=[0,0]
         def startdrag(*_):origin[:]=art[1:3]
         def moved(_,dx,dy):artwidgets[1].set_value(origin[0]+dx);artwidgets[2].set_value(origin[1]+dy)
-        drag.connect('drag-begin',startdrag);drag.connect('drag-update',moved);drag.connect('drag-end',lambda *_:drag.set_propagation_phase(Gtk.PropagationPhase.NONE));pick=Gtk.Button(label='Drag the logo with the mouse');ap.pack_start(pick,False,False,0);pick.connect('clicked',lambda *_:(extras.popdown(),pop.popdown(),drag.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)))
+        drag.connect('drag-begin',startdrag);drag.connect('drag-update',moved);drag.connect('drag-end',lambda *_:drag.set_propagation_phase(Gtk.PropagationPhase.NONE));pick=Gtk.Button(label=tr('Drag the logo with the mouse'));ap.pack_start(pick,False,False,0);pick.connect('clicked',lambda *_:(extras.popdown(),pop.popdown(),drag.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)))
         win.connect('key-press-event',lambda w,e:(gear.set_active(True) or True) if not wall and e.keyval==Gdk.KEY_comma and e.state&Gdk.ModifierType.CONTROL_MASK else False)
-        look=Gtk.CheckButton(label='Terminal-style rows');look.set_active(fx.get('terminal_logo',False));look.connect('toggled',lambda w:(fx.update(terminal_logo=w.get_active()),writefx()));ap.pack_start(look,False,False,0);details=box(gap=5);ap.pack_start(details,False,False,0)
+        look=Gtk.CheckButton(label=tr('Terminal-style rows'));look.set_active(fx.get('terminal_logo',False));look.connect('toggled',lambda w:(fx.update(terminal_logo=w.get_active()),writefx()));ap.pack_start(look,False,False,0);details=box(gap=5);ap.pack_start(details,False,False,0)
         for text,countdigits in [('Coarse',180),('Medium',560),('Fine',1800),('Dense',4800)]:
-            btn=Gtk.Button(label=text);btn.connect('clicked',lambda _,n=countdigits:artwidgets[6].set_value(n));details.pack_start(btn,True,True,0)
-        pulse=Gtk.CheckButton(label='Pulse logo opacity');pulse.set_active(fx.get('logo_pulse',False));pulse.connect('toggled',lambda w:(fx.update(logo_pulse=w.get_active()),writefx()));ap.pack_start(pulse,False,False,0)
-        center=Gtk.Button(label='Center the logo in front of the text');center.connect('clicked',lambda *_:(artwidgets[1].set_value(geo.width//2),artwidgets[2].set_value(geo.height//2),artwidgets[5].set_active(1)));ap.pack_start(center,False,False,0)
+            btn=Gtk.Button(label=tr(text));btn.connect('clicked',lambda _,n=countdigits:artwidgets[6].set_value(n));details.pack_start(btn,True,True,0)
+        pulse=Gtk.CheckButton(label=tr('Pulse logo opacity'));pulse.set_active(fx.get('logo_pulse',False));pulse.connect('toggled',lambda w:(fx.update(logo_pulse=w.get_active()),writefx()));ap.pack_start(pulse,False,False,0)
+        center=Gtk.Button(label=tr('Center the logo in front of the text'));center.connect('clicked',lambda *_:(artwidgets[1].set_value(geo.width//2),artwidgets[2].set_value(geo.height//2),artwidgets[5].set_active(1)));ap.pack_start(center,False,False,0)
         ap.show_all()
-        fxbtn=Gtk.MenuButton(label='Digit art and animation');panel.pack_start(fxbtn,False,False,0);fp=Gtk.Popover.new(fxbtn);fxbtn.set_popover(fp);fb=box(True,4);pad(fb,12,10);fp.add(fb)
+        fxbtn=Gtk.MenuButton(label=tr('Digit art and animation'));panel.pack_start(fxbtn,False,False,0);fp=Gtk.Popover.new(fxbtn);fxbtn.set_popover(fp);fb=box(True,4);pad(fb,12,10);fp.add(fb)
         def fxrow(title,w):
-            r=box(gap=12);fb.pack_start(r,False,False,0);r.pack_start(Gtk.Label(label=title),False,False,0);r.pack_end(w,False,False,0);w.get_accessible().set_name(title);return w
+            r=box(gap=12);fb.pack_start(r,False,False,0);r.pack_start(Gtk.Label(label=tr(title)),False,False,0);r.pack_end(w,False,False,0);w.get_accessible().set_name(tr(title));return w
         def combo(title,items):
-            c=Gtk.ComboBoxText();[c.append_text(x) for x in items];return fxrow(title,c)
+            c=Gtk.ComboBoxText();[c.append_text(tr(x)) for x in items];return fxrow(title,c)
         motionc=combo('Logo animation',['Still', 'Cycle digits', 'Alternate numeral systems', 'Rotate clockwise', 'Cycle, alternate and rotate', 'Wave · bottom left to top right', 'Wave · left to right', 'Wave · right to left', 'Wave · bottom to top']);motionc.set_active(fx['bewegung']);speed=fxrow('Speed',Gtk.SpinButton.new_with_range(1,10,1));speed.set_value(fx['tempo'])
         def movement(*_):fx.update(bewegung=motionc.get_active(),tempo=round(speed.get_value()));writefx()
         motionc.connect('changed',movement);speed.connect('value-changed',movement);gc=combo('Section',groups_fx);gc.set_active(0);stylec=combo('Digit fill',['Plain text','0123','٠١٢٣','Mixed']);fields=[fxrow(k,Gtk.SpinButton.new_with_range(lo,hi,1)) for k,lo,hi in [('Opacity (%)',1,100),('Digit spacing (px)',3,24),('Text size (%)',50,140),('Horizontal offset',-80,80),('Vertical offset',-60,60)]];fc=fxrow('Text color',WheelButton());fc.set_property('show-editor',True);busy=[False]
@@ -456,21 +465,22 @@ def make_application(source,wall=False):
             if busy[0]:return
             fx.setdefault('eigenfarbe',{})[groups_fx[gc.get_active()]]=True;c=fc.get_rgba();fx['bereiche'][groups_fx[gc.get_active()]]=[stylec.get_active(),*[round(w.get_value()) for w in fields],'#%02x%02x%02x'%tuple(round(v*255) for v in (c.red,c.green,c.blue))];writefx()
         gc.connect('changed',refreshfx);stylec.connect('changed',changefx);fc.connect('color-set',changefx);[w.connect('value-changed',changefx) for w in fields];refreshfx();fb.show_all()
-        rb=Gtk.MenuButton(label='Digit rain');panel.pack_start(rb,False,False,0);rb.show();rp=Gtk.Popover.new(rb);rb.set_popover(rp);rr=box(True,5);pad(rr,15,10);rp.add(rr)
+        rb=Gtk.MenuButton(label=tr('Digit rain'));panel.pack_start(rb,False,False,0);rb.show();rp=Gtk.Popover.new(rb);rb.set_popover(rp);rr=box(True,5);pad(rr,15,10);rp.add(rr)
         rw=[]
         def rset(w,i,typ):
             val=w.get_active() if typ=='list' else round(w.get_value()) if typ=='num' else '#%02x%02x%02x'%tuple(round(v*255) for v in (w.get_rgba().red,w.get_rgba().green,w.get_rgba().blue));fx['regen'][i]=val;writefx()
         for i,(title,spec) in enumerate([('Rain numerals',['Off','0123','٠١٢٣','Mixed']),('Columns',(1,160)),('Fall speed',(1,15)),('Digit size (px)',(6,64)),('Rain opacity (%)',(1,100)),('Rain position X (%)',(0,100)),('Rain position Y (%)',(0,100)),('Rain coverage (%)',(10,100)),('Rain layer',['Behind the text','In front of the text']),('Rain color',None),('Trail length (digits)',(2,48))]):
-            r=box(gap=12);rr.pack_start(r,False,False,0);r.pack_start(Gtk.Label(label=title),False,False,0);v=fx['regen'][i]
+            r=box(gap=12);rr.pack_start(r,False,False,0);r.pack_start(Gtk.Label(label=tr(title)),False,False,0);v=fx['regen'][i]
             if isinstance(spec,list):
-                w=Gtk.ComboBoxText();[w.append_text(k) for k in spec];w.set_active(v);w.connect('changed',rset,i,'list')
+                w=Gtk.ComboBoxText();[w.append_text(tr(k)) for k in spec];w.set_active(v);w.connect('changed',rset,i,'list')
             elif spec:
                 w=Gtk.SpinButton.new_with_range(*spec,1);w.set_value(v);w.connect('value-changed',rset,i,'num')
             else:
                 rgba=Gdk.RGBA();rgba.parse(v);w=WheelButton(rgba=rgba);w.set_property('show-editor',True);w.connect('color-set',rset,i,'color')
-            rw.append(w);w.get_accessible().set_name(title);r.pack_end(w,False,False,0)
-        storm=Gtk.Button(label='Center strong rain in front of the text');storm.connect('clicked',lambda *_:([rw[i].set_value(v) for i,v in [(1,64),(2,5),(4,36),(5,50),(6,50),(7,82),(10,20)]],rw[8].set_active(1)));rr.pack_start(storm,False,False,0)
-        edgebtn=Gtk.CheckButton(label='Edge to edge · no rain margin');edgebtn.set_active(fx.get('rain_edge',True));edgebtn.connect('toggled',lambda w:(fx.update(rain_edge=w.get_active()),writefx()));rr.pack_start(edgebtn,False,False,0);fps=Gtk.SpinButton.new_with_range(8,60,1);fps.set_value(fx.get('rain_fps',24));fps.get_accessible().set_name('Animation FPS');fps.connect('value-changed',lambda w:(fx.update(rain_fps=w.get_value_as_int()),writefx()));speedrow=box(gap=8);speedrow.pack_start(Gtk.Label(label='Animation FPS'),False,False,0);speedrow.pack_end(fps,False,False,0);rr.pack_start(speedrow,False,False,0)
+            rw.append(w);w.get_accessible().set_name(tr(title));r.pack_end(w,False,False,0)
+        storm=Gtk.Button(label=tr('Center strong rain in front of the text'));storm.connect('clicked',lambda *_:([rw[i].set_value(v) for i,v in [(1,64),(2,5),(4,36),(5,50),(6,50),(7,82),(10,20)]],rw[8].set_active(1)));rr.pack_start(storm,False,False,0)
+        edgebtn=Gtk.CheckButton(label=tr('Edge to edge · no rain margin'));edgebtn.set_active(fx.get('rain_edge',True));edgebtn.connect('toggled',lambda w:(fx.update(rain_edge=w.get_active()),writefx()));rr.pack_start(edgebtn,False,False,0);fps=Gtk.SpinButton.new_with_range(8,60,1);fps.set_value(fx.get('rain_fps',24));fps.get_accessible().set_name(tr('Animation FPS'));fps.connect('value-changed',lambda w:(fx.update(rain_fps=w.get_value_as_int()),writefx()));speedrow=box(gap=8);speedrow.pack_start(Gtk.Label(label=tr('Animation FPS')),False,False,0);speedrow.pack_end(fps,False,False,0);rr.pack_start(speedrow,False,False,0)
+        controls.add_rain_controls(Gtk,Gdk,rr,fx,rw,edgebtn,fps,writefx)
         rr.show_all()
         def rainpaint(w,cr):
             mode,cols,speed,size,alpha,xx,yy,area,front,color,trail=fx['regen'];
@@ -491,7 +501,7 @@ def make_application(source,wall=False):
             try:
                 v=json.loads(launchpath.read_text());assert v['mode'] in range(5) and isinstance(v['app'],str) and isinstance(v['command'],str);lc.update(v)
             except (ValueError,OSError,TypeError,KeyError,AssertionError):pass
-        read_launch();apps=sorted([a for a in Gio.AppInfo.get_all() if a.should_show() and a.get_id()],key=lambda a:a.get_display_name().lower());launchmenu=Gtk.MenuButton(label='Logo click action');panel.pack_start(launchmenu,False,False,0);lp=Gtk.Popover.new(launchmenu);launchmenu.set_popover(lp);lb=box(True,8);pad(lb,14,12);lp.add(lb);which=Gtk.ComboBoxText();which.get_accessible().set_name('When I click the logo');[which.append_text(k) for k in ('Do nothing','Open a terminal','Open Hermes in a terminal','Open an installed app','Run an agent or program in a terminal')];which.set_active(lc['mode']);lb.pack_start(which,False,False,0);applist=Gtk.ComboBoxText();applist.get_accessible().set_name('Installed app');[applist.append(a.get_id(),a.get_display_name()) for a in apps];applist.set_active_id(lc['app']);lb.pack_start(applist,False,False,0);entry=Gtk.Entry();entry.set_placeholder_text('Executable and arguments, e.g. hermes');entry.set_text(lc['command']);lb.pack_start(entry,False,False,0);note=Gtk.Label();lb.pack_start(note,False,False,0);savebtn=Gtk.Button(label='Save click action');lb.pack_start(savebtn,False,False,0)
+        read_launch();apps=sorted([a for a in Gio.AppInfo.get_all() if a.should_show() and a.get_id()],key=lambda a:a.get_display_name().lower());launchmenu=Gtk.MenuButton(label=tr('Logo click action'));panel.pack_start(launchmenu,False,False,0);lp=Gtk.Popover.new(launchmenu);launchmenu.set_popover(lp);lb=box(True,8);pad(lb,14,12);lp.add(lb);which=Gtk.ComboBoxText();which.get_accessible().set_name(tr('When I click the logo'));[which.append_text(tr(k)) for k in ('Do nothing','Open a terminal','Open Hermes in a terminal','Open an installed app','Run an agent or program in a terminal')];which.set_active(lc['mode']);lb.pack_start(which,False,False,0);applist=Gtk.ComboBoxText();applist.get_accessible().set_name(tr('Installed app'));[applist.append(a.get_id(),a.get_display_name()) for a in apps];applist.set_active_id(lc['app']);lb.pack_start(applist,False,False,0);entry=Gtk.Entry();entry.set_placeholder_text(tr('Executable and arguments, e.g. hermes'));entry.set_text(lc['command']);lb.pack_start(entry,False,False,0);note=Gtk.Label();lb.pack_start(note,False,False,0);savebtn=Gtk.Button(label=tr('Save click action'));lb.pack_start(savebtn,False,False,0)
         def resolve(s):
             args=shlex.split(s);exe=shutil.which(args[0],path=str(Path.home()/'.local/bin')+':'+os.environ.get('PATH','')) if args else None
             if not exe:raise ValueError('Executable not found on this Beelink.')
@@ -501,7 +511,7 @@ def make_application(source,wall=False):
             try:
                 if m==4:resolve(cmd)
                 if m==3 and not aid:raise ValueError('Choose an installed app first.')
-                lc.update(mode=m,command=cmd,app=aid);store(launchpath,lc);note.set_text('Saved.')
+                lc.update(mode=m,command=cmd,app=aid);store(launchpath,lc);note.set_text(tr('Saved.'))
             except ValueError as err:note.set_text(str(err))
         def sensitivity(*_):applist.set_sensitive(which.get_active()==3);entry.set_sensitive(which.get_active()==4)
         which.connect('changed',sensitivity);savebtn.connect('clicked',save_action);sensitivity();lb.show_all()
@@ -514,16 +524,7 @@ def make_application(source,wall=False):
                 elif m in (1,2,4):
                     args=[] if m==1 else ['-e',*resolve('hermes' if m==2 else lc['command'])];subprocess.Popen(['/usr/bin/alacritty',*args],cwd=Path.home(),start_new_session=True)
             except (OSError,ValueError,GLib.Error,AttributeError) as e:logging.warning('Launcher: %s',e)
-        def desktop_layer():
-            try:
-                from gi.repository import GdkX11
-                raw=subprocess.check_output(['xdotool','search','--classname','^root$'],text=True,stderr=subprocess.DEVNULL)
-                for wid in raw.split():
-                    if subprocess.check_output(['xprop','-id',wid,'WM_CLASS'],text=True).strip().endswith('"root", "Bspwm"'):
-                        sibling=GdkX11.X11Window.foreign_new_for_display(win.get_display(),int(wid));win.get_window().restack(sibling,True);break
-            except (OSError,subprocess.SubprocessError,ValueError):pass
-            return False
-        if wall:GLib.timeout_add(500,desktop_layer)
+        if wall and mode=='x11':GLib.timeout_add(500,restack_bspwm,win)
         region=[cairo.Region()]
         def shape():
             if not win.get_realized():return
@@ -533,7 +534,7 @@ def make_application(source,wall=False):
             if art[0] and art[4] and lc['mode']:
                 size=sz;cc.translate(pxx,pyy);cc.rotate(angle);cc.translate(-size/2,-size/2);cc.scale(size,size);arch_outline(cc);cc.set_source_rgb(1,1,1);cc.fill()
             region[0]=Gdk.cairo_region_create_from_surface(mask)
-            if wall:win.get_window().set_pass_through(False);win.get_window().input_shape_combine_region(region[0],0,0)
+            if wall and mode=='x11':win.get_window().set_pass_through(False);win.get_window().input_shape_combine_region(region[0],0,0)
         clicks=Gtk.GestureMultiPress.new(win);clicks.set_button(1);clicks.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         def logo_press(g,n,x,y):
             if not lc['mode'] or drag.get_propagation_phase()!=Gtk.PropagationPhase.NONE or not region[0].contains_point(int(x),int(y)):return
@@ -549,21 +550,24 @@ def make_application(source,wall=False):
             def wall_click(w,e):
                 if e.button==1:open_target();return True
                 if e.button!=3:return False
-                menu=Gtk.Menu();toggle_motion=Gtk.CheckMenuItem(label='Animate artwork');readfx();toggle_motion.set_active(fx.get('animate_art',True));toggle_motion.connect('toggled',lambda item:(readfx(),fx.update(animate_art=item.get_active()),writefx()));menu.append(toggle_motion)
+                menu=Gtk.Menu();toggle_motion=Gtk.CheckMenuItem(label=tr('Animate artwork'));readfx();toggle_motion.set_active(fx.get('animate_art',True));toggle_motion.connect('toggled',lambda item:(readfx(),fx.update(animate_art=item.get_active()),writefx()));menu.append(toggle_motion)
                 def change(**values):readfx();fx.update(values);writefx()
-                speedmenu=Gtk.Menu();entry=Gtk.MenuItem(label='Wave speed');entry.set_submenu(speedmenu);menu.append(entry)
+                speedmenu=Gtk.Menu();entry=Gtk.MenuItem(label=tr('Wave speed'));entry.set_submenu(speedmenu);menu.append(entry)
                 for label,rate in [('Slow',20),('Normal',40),('Fast',75),('Very fast',120),('Maximum',180)]:
-                    opt=Gtk.MenuItem(label=label);opt.connect('activate',lambda _,rate=rate:change(wave_speed=rate));speedmenu.append(opt)
-                economy=Gtk.CheckMenuItem(label='CPU saver · logo and rain');economy.set_active(fx.get('cpu_saver',False));economy.connect('toggled',lambda btn:change(cpu_saver=btn.get_active()));menu.append(economy);w._logo_menu=menu;menu.show_all();menu.popup_at_pointer(e);return True
+                    opt=Gtk.MenuItem(label=tr(label));opt.connect('activate',lambda _,rate=rate:change(wave_speed=rate));speedmenu.append(opt)
+                lightmenu=Gtk.Menu();light=Gtk.MenuItem(label=tr('Logo brightness'));light.set_submenu(lightmenu);menu.append(light)
+                for value in (25,50,75,100,125,150,200):
+                    item=Gtk.MenuItem(label=tr(f'{value}%'));item.connect('activate',lambda _,v=value:change(logo_brightness=v));lightmenu.append(item)
+                economy=Gtk.CheckMenuItem(label=tr('CPU saver · logo and rain'));economy.set_active(fx.get('cpu_saver',False));economy.connect('toggled',lambda btn:change(cpu_saver=btn.get_active()));menu.append(economy);w._logo_menu=menu;menu.show_all();menu.popup_at_pointer(e);return True
             win.connect('button-press-event',wall_click)
         def frames():
             shape()
             if fx['regen'][0] or (fx.get('animate_art',True) and (fx['bewegung'] or fx.get('logo_pulse') or fx.get('bounce'))):win.queue_draw()
             frametimer[0]=GLib.timeout_add(frame_ms(animation_fps(fx)),frames);return False
         frametimer=[GLib.timeout_add(frame_ms(animation_fps(fx)),frames)]
-        paints=Gtk.Button(label='Colors and Desert Style');panel.pack_start(paints,False,False,0);panel.reorder_child(paints,0)
+        paints=Gtk.Button(label=tr('Colors and Desert Style'));panel.pack_start(paints,False,False,0);panel.reorder_child(paints,0)
         def color_page(*_):
-            pop.popdown();dialog=Gtk.Dialog(title='Colors and Desert Style',transient_for=win,modal=True);dialog.add_button('Done',Gtk.ResponseType.CLOSE);dialog.set_default_size(620,650);content=dialog.get_content_area();pad(content,18,12);content.pack_start(Gtk.Label(label='Select a color to see it on the board immediately.',xalign=0),False,False,6);grid=Gtk.Grid(column_spacing=12,row_spacing=8);content.pack_start(grid,True,True,6)
+            pop.popdown();dialog=Gtk.Dialog(title=tr('Colors and Desert Style'),transient_for=win,modal=True);dialog.add_button(tr('Done'),Gtk.ResponseType.CLOSE);dialog.set_default_size(620,650);content=dialog.get_content_area();pad(content,18,12);content.pack_start(Gtk.Label(label=tr('Select a color to see it on the board immediately.'),xalign=0),False,False,6);grid=Gtk.Grid(column_spacing=12,row_spacing=8);content.pack_start(grid,True,True,6)
             def change(b,key):
                 c=b.get_rgba();v='#%02x%02x%02x'%tuple(round(x*255) for x in (c.red,c.green,c.blue))
                 if key=='Arch logo':art[7]=v;store(artpath,art);artwidgets[7].set_rgba(c)
@@ -573,49 +577,54 @@ def make_application(source,wall=False):
                     if key in groups_fx:fx['bereiche'][key][6]=v;writefx();refreshfx()
                 win.queue_draw()
             for i,(key,v) in enumerate([*palette.items(),('Arch logo',art[7]),('Digit rain',fx['regen'][9])]):
-                grid.attach(Gtk.Label(label=key,xalign=0),2*(i//7),i%7,1,1);c=Gdk.RGBA();c.parse(v);button=WheelButton(rgba=c);button.set_property('show-editor',True);button.set_title(key+' – choose a color');button.get_accessible().set_name('Color: '+key);button.connect('color-set',change,key);grid.attach(button,2*(i//7)+1,i%7,1,1)
-            fillbar=box(gap=8);content.pack_start(fillbar,False,False,8);fillbar.pack_start(Gtk.Label(label='Fill all text with:'),False,False,0)
+                grid.attach(Gtk.Label(label=tr(key),xalign=0),2*(i//7),i%7,1,1);c=Gdk.RGBA();c.parse(v);button=WheelButton(rgba=c);button.set_property('show-editor',True);button.set_title(tr(key+' – choose a color'));button.get_accessible().set_name(tr('Color: '+key));button.connect('color-set',change,key);grid.attach(button,2*(i//7)+1,i%7,1,1)
+            fillbar=box(gap=8);content.pack_start(fillbar,False,False,8);fillbar.pack_start(Gtk.Label(label=tr('Fill all text with:')),False,False,0)
             def fillall(mode):
                 for g in groups_fx:fx['bereiche'][g][0]=mode
                 writefx();refreshfx()
             for m,lab in enumerate(['Plain text','0123','٠١٢٣','Mixed']):
-                bb=Gtk.Button(label=lab);bb.get_accessible().set_name('All sections: '+lab);bb.connect('clicked',lambda _,v=m:fillall(v));fillbar.pack_start(bb,False,False,0)
-            bar=box(gap=12);content.pack_start(bar,False,False,8);save=Gtk.Button(label='Save as Desert Style');load=Gtk.Button(label='Load Desert Style');bar.pack_start(save,True,True,0);bar.pack_start(load,True,True,0);msg=Gtk.Label(xalign=0);content.pack_start(msg,False,False,0)
-            def save_style(*_):store(preset,{'farben':palette,'logo':art,'kunst':fx,'anzeige':opts});msg.set_text('Desert Style saved.')
+                bb=Gtk.Button(label=tr(lab));bb.get_accessible().set_name(tr('All sections: '+lab));bb.connect('clicked',lambda _,v=m:fillall(v));fillbar.pack_start(bb,False,False,0)
+            bar=box(gap=12);content.pack_start(bar,False,False,8);save=Gtk.Button(label=tr('Save as Desert Style'));load=Gtk.Button(label=tr('Load Desert Style'));bar.pack_start(save,True,True,0);bar.pack_start(load,True,True,0);msg=Gtk.Label(xalign=0);content.pack_start(msg,False,False,0)
+            def save_style(*_):store(preset,{'farben':palette,'logo':art,'kunst':fx,'anzeige':opts});msg.set_text(tr('Desert Style saved.'))
             def load_style(*_):
                 d=json.loads(preset.read_text());store(palpath,d['farben']);store(artpath,d['logo']);store(fxpath,d['kunst']);store(path,d['anzeige']);dialog.destroy();app.hold();win.destroy();app.activate();app.release()
             library=directory/'named-styles.json';styles=json.loads(library.read_text()) if library.exists() else {};named=Gtk.ComboBoxText.new_with_entry();named.get_child().set_placeholder_text('Choose or type a style name');[named.append_text(k) for k in sorted(styles)];content.pack_start(named,False,False,0);actions=box(gap=6);content.pack_start(actions,False,False,0)
             def named_action(_,saving):
                 name=named.get_child().get_text().strip()
-                if not name:msg.set_text('Enter a style name.');return
+                if not name:msg.set_text(tr('Enter a style name.'));return
                 if saving:
                     fresh=name not in styles;styles[name]={'farben':palette,'logo':art,'kunst':fx,'anzeige':opts};store(library,styles);styles.update(json.loads(library.read_text()));
                     if fresh:named.append_text(name)
-                    msg.set_text('Saved: '+name)
+                    msg.set_text(tr('Saved: ')+name)
                 elif name in styles:
                     d=styles[name];store(palpath,d['farben']);store(artpath,d['logo']);store(fxpath,d['kunst']);store(path,d['anzeige']);dialog.destroy();app.hold();win.destroy();app.activate();app.release()
-                else:msg.set_text('Choose a saved style.')
+                else:msg.set_text(tr('Choose a saved style.'))
             for text,saving in [('Save named style',True),('Load named style',False)]:
-                btn=Gtk.Button(label=text);btn.connect('clicked',named_action,saving);actions.pack_start(btn,True,True,0)
+                btn=Gtk.Button(label=tr(text));btn.connect('clicked',named_action,saving);actions.pack_start(btn,True,True,0)
             save.connect('clicked',save_style);load.set_sensitive(preset.exists());load.connect('clicked',load_style);dialog.connect('response',lambda *_:dialog.destroy());dialog.show_all();dialog.present()
         paints.connect('clicked',color_page)
-        divrow=box(gap=6);divrow.pack_start(Gtk.Label(label='Divider length (0 = off)'),False,False,0);divlen=Gtk.SpinButton.new_with_range(0,100,1);divlen.set_value(fx.get('striche',35));divlen.get_accessible().set_name('Divider length');divlen.connect('value-changed',lambda v:(fx.update(striche=round(v.get_value())),writefx()));divrow.pack_end(divlen,False,False,0);panel.pack_start(divrow,False,False,0)
-        scombo=Gtk.ComboBoxText();scombo.get_accessible().set_name('Seconds learning card');[scombo.append_text(t) for t in ('Off','Highlight','Reveal answer','Highlight and reveal')];scombo.set_active(fx.get('second_card',1));scombo.connect('changed',lambda w:(fx.update(second_card=w.get_active()),writefx()));panel.pack_start(Gtk.Label(label='Seconds learning card'),False,False,0);panel.pack_start(scombo,False,False,0)
-        below=Gtk.CheckButton(label='Keep card digit still · show answer underneath');below.set_active(fx.get('card_below',True));below.connect('toggled',lambda w:(fx.update(card_below=w.get_active()),writefx()));panel.pack_start(below,False,False,0)
-        texture=Gtk.ComboBoxText();texture.get_accessible().set_name('Seconds card lettering');[texture.append_text(t) for t in ('Use individual styles','Digit fill on active card only','Active card plain · other digits in code','Digit fill on all card digits')];texture.set_active(fx.get('card_texture',0));texture.connect('changed',lambda w:(fx.update(card_texture=w.get_active()),writefx()));panel.pack_start(Gtk.Label(label='Seconds card lettering'),False,False,0);panel.pack_start(texture,False,False,0)
-        accents=Gtk.CheckButton(label='Match clock and countdown to the next prayer');accents.set_active(fx.get('prayer_accents',False));accents.connect('toggled',lambda w:(fx.update(prayer_accents=w.get_active()),writefx()));panel.pack_start(accents,False,False,0)
-        scope=Gtk.ComboBoxText();scopes=('plain','all','numbers');[scope.append_text(s) for s in ('Plain text everywhere','Digit fill everywhere','Digit fill on numbers only')];scope.set_active(scopes.index(fx.get('board_scope','plain')));scope.get_accessible().set_name('Board lettering');panel.pack_start(Gtk.Label(label='Board lettering · Arch logo stays separate'),False,False,0);panel.pack_start(scope,False,False,0);applyscope=Gtk.Button(label='Apply board lettering');applyscope.connect('clicked',lambda *_:(board_fill(fx,scopes[scope.get_active()]),writefx()));panel.pack_start(applyscope,False,False,0)
-        nums=Gtk.ComboBoxText();nums.get_accessible().set_name('Board numerals');[nums.append_text(v) for v in ('Choose separately','Arabic-Indic · ٠١٢٣','Western · 0123')];nums.set_active(fx.get('system',0));panel.pack_start(Gtk.Label(label='Board numerals'),False,False,0);panel.pack_start(nums,False,False,0)
+        divrow=box(gap=6);divrow.pack_start(Gtk.Label(label=tr('Divider length (0 = off)')),False,False,0);divlen=Gtk.SpinButton.new_with_range(0,100,1);divlen.set_value(fx.get('striche',35));divlen.get_accessible().set_name(tr('Divider length'));divlen.connect('value-changed',lambda v:(fx.update(striche=round(v.get_value())),writefx()));divrow.pack_end(divlen,False,False,0);panel.pack_start(divrow,False,False,0)
+        scombo=Gtk.ComboBoxText();scombo.get_accessible().set_name(tr('Seconds learning card'));[scombo.append_text(tr(t)) for t in ('Off','Highlight','Reveal answer','Highlight and reveal')];scombo.set_active(fx.get('second_card',1));scombo.connect('changed',lambda w:(fx.update(second_card=w.get_active()),writefx()));panel.pack_start(Gtk.Label(label=tr('Seconds learning card')),False,False,0);panel.pack_start(scombo,False,False,0)
+        def boundary_picker():
+            widget=Gtk.ComboBoxText();widget.get_accessible().set_name(tr('Card at tens boundaries'))
+            for key,label in zip(controls.BOUNDARIES,('0 · historical','10','Alternate 10 and 0')):widget.append(key,tr(label))
+            widget.set_active_id(fx.get('card_boundary','zero'));return widget
+        boundary_label=Gtk.Label(label=tr('Card at tens boundaries'));boundary_setting=boundary_picker();boundary_setting.connect('changed',lambda w:(fx.update(card_boundary=w.get_active_id()),writefx()));panel.pack_start(boundary_label,False,False,0);panel.pack_start(boundary_setting,False,False,0)
+        below=Gtk.CheckButton(label=tr('Keep card digit still · show answer underneath'));below.set_active(fx.get('card_below',True));below.connect('toggled',lambda w:(fx.update(card_below=w.get_active()),writefx()));panel.pack_start(below,False,False,0)
+        texture=Gtk.ComboBoxText();texture.get_accessible().set_name(tr('Seconds card lettering'));[texture.append_text(tr(t)) for t in ('Use individual styles','Digit fill on active card only','Active card plain · other digits in code','Digit fill on all card digits')];texture.set_active(fx.get('card_texture',0));texture.connect('changed',lambda w:(fx.update(card_texture=w.get_active()),writefx()));panel.pack_start(Gtk.Label(label=tr('Seconds card lettering')),False,False,0);panel.pack_start(texture,False,False,0)
+        accents=Gtk.CheckButton(label=tr('Match clock and countdown to the next prayer'));accents.set_active(fx.get('prayer_accents',False));accents.connect('toggled',lambda w:(fx.update(prayer_accents=w.get_active()),writefx()));panel.pack_start(accents,False,False,0)
+        scope=Gtk.ComboBoxText();scopes=('plain','all','numbers');[scope.append_text(tr(s)) for s in ('Plain text everywhere','Digit fill everywhere','Digit fill on numbers only')];scope.set_active(scopes.index(fx.get('board_scope','plain')));scope.get_accessible().set_name(tr('Board lettering'));panel.pack_start(Gtk.Label(label=tr('Board lettering · Arch logo stays separate')),False,False,0);panel.pack_start(scope,False,False,0);applyscope=Gtk.Button(label=tr('Apply board lettering'));applyscope.connect('clicked',lambda *_:(board_fill(fx,scopes[scope.get_active()]),writefx()));panel.pack_start(applyscope,False,False,0)
+        nums=Gtk.ComboBoxText();nums.get_accessible().set_name(tr('Board numerals'));[nums.append_text(tr(v)) for v in ('Choose separately','Arabic-Indic · ٠١٢٣','Western · 0123')];nums.set_active(fx.get('system',0));panel.pack_start(Gtk.Label(label=tr('Board numerals')),False,False,0);panel.pack_start(nums,False,False,0)
         def numchange(w):
             fx['system']=w.get_active();writefx();update()
         nums.connect('changed',numchange)
         def sysnum(val):return val.translate(EASTERN) if fx.get('system',0)==1 else val
-        edit=Gtk.Button(label='Edit today’s prayer times');panel.pack_start(edit,False,False,0)
+        edit=Gtk.Button(label=tr('Edit today’s prayer times'));panel.pack_start(edit,False,False,0)
         def edittimes(*_):
             import data
-            pop.popdown();day=datetime.now(data.ZONE).date().isoformat();days,_dates=data.cached(data.CACHE.stat().st_mtime_ns);base=days[day];current=data.with_edits(days)[day];dlg=Gtk.Dialog(title='Local prayer times',transient_for=win,modal=True);dlg.add_button('Cancel',Gtk.ResponseType.CANCEL);dlg.add_button('Use calendar times',1);dlg.add_button('Save for this date',2);area=dlg.get_content_area();pad(area,14,12);area.pack_start(Gtk.Label(label=short_date(day)+' · Cairo local time'),False,False,5);inputs={};msg=Gtk.Label();area.pack_end(msg,False,False,4)
+            pop.popdown();day=datetime.now(data.ZONE).date().isoformat();days,_dates=data.cached(data.CACHE.stat().st_mtime_ns);base=days[day];current=data.with_edits(days)[day];dlg=Gtk.Dialog(title=tr('Local prayer times'),transient_for=win,modal=True);dlg.add_button(tr('Cancel'),Gtk.ResponseType.CANCEL);dlg.add_button(tr('Use calendar times'),1);dlg.add_button(tr('Save for this date'),2);area=dlg.get_content_area();pad(area,14,12);area.pack_start(Gtk.Label(label=short_date(day)+tr(' · Cairo local time')),False,False,5);inputs={};msg=Gtk.Label();area.pack_end(msg,False,False,4)
             for k in data.NAMES:
-                row=box(gap=10);area.pack_start(row,False,False,2);row.pack_start(Gtk.Label(label=k),False,False,0);e=Gtk.Entry();e.set_width_chars(5);e.set_text(datetime.fromisoformat(current[k]).astimezone(data.ZONE).strftime('%H:%M'));row.pack_end(e,False,False,0);inputs[k]=e
+                row=box(gap=10);area.pack_start(row,False,False,2);row.pack_start(Gtk.Label(label=ui.prayer_name(k)),False,False,0);e=Gtk.Entry();e.set_width_chars(5);e.set_text(datetime.fromisoformat(current[k]).astimezone(data.ZONE).strftime('%H:%M'));row.pack_end(e,False,False,0);inputs[k]=e
             def respond(_,code):
                 if code not in (1,2):dlg.destroy();return
                 try:
@@ -625,8 +634,8 @@ def make_application(source,wall=False):
                 except (ValueError,OSError) as err:msg.set_text(str(err))
             dlg.connect('response',respond);dlg.show_all()
         edit.connect('clicked',edittimes)
-        reset=Gtk.Button(label='Restore display defaults');panel.pack_start(reset,False,False,0);reset.connect('clicked',lambda *_:[c.set_active(0) for c in combos]);panel.show_all()
-        ep=Gtk.Popover.new(eventbtn);eventbtn.set_popover(ep);elist=box(True,6);pad(elist,14,12);scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC);scroll.set_min_content_height(px(515));scroll.set_min_content_width(px(540));scroll.add(elist);ep.add(scroll);scroll.show_all();lastdate=[None];eventbtn.get_accessible().set_name('Islamic calendar')
+        reset=Gtk.Button(label=tr('Restore display defaults'));panel.pack_start(reset,False,False,0);reset.connect('clicked',lambda *_:[c.set_active(0) for c in combos]);panel.show_all()
+        ep=Gtk.Popover.new(eventbtn);eventbtn.set_popover(ep);elist=box(True,6);pad(elist,14,12);scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC);scroll.set_min_content_height(px(515));scroll.set_min_content_width(px(540));scroll.add(elist);ep.add(scroll);scroll.show_all();lastdate=[None];eventbtn.get_accessible().set_name(tr('Islamic calendar'))
         def eventrow(n,when,ds):
             import html
             w=Gtk.Label(xalign=0);w.set_markup('<span size="large"><b>'+html.escape(n)+'</b>   ·   '+html.escape(when)+'</span>\n'+html.escape(ds));return w
@@ -635,9 +644,9 @@ def make_application(source,wall=False):
             if not iso or lastdate[0]==key:return
             lastdate[0]=key
             for w in elist.get_children():w.destroy()
-            try:items=events(iso)
+            try:items=[(tr(n),tr(when),ds) for n,when,ds in events(iso)]
             except (OSError,ValueError,subprocess.SubprocessError):items=[]
-            eventbtn.set_label(sysnum('≈ '+items[0][0]+' · '+items[0][1]+' ▾') if items else 'Calendar unavailable');elist.pack_start(Gtk.Label(label='Umm al-Qura estimate · local dates in Cairo may differ'),False,False,0)
+            eventbtn.set_label(sysnum('≈ '+items[0][0]+' · '+items[0][1]+' ▾') if items else tr('Calendar unavailable'));elist.pack_start(Gtk.Label(label=tr('Umm al-Qura estimate · local dates in Cairo may differ')),False,False,0)
             for n,when,ds in items:elist.pack_start(eventrow(sysnum(n),sysnum(when),sysnum(ds)),False,False,0)
             elist.show_all()
         body=box(gap=49);root.pack_start(body,True,True,0);left=box(True);right=box(True);left.set_size_request(px(750),-1);left.set_hexpand(False);right.set_hexpand(True);body.pack_start(left,False,False,0);body.pack_start(right,True,True,0)
@@ -657,7 +666,7 @@ def make_application(source,wall=False):
                 self.ref_y=min(a.y for a in refs);self.ref_h=max(a.y+a.height for a in refs)-self.ref_y;self.ref_w=max(a.width for a in refs);self.connect('draw',self.paint)
             def get_text(self):return self.value
             def set_text(self,v):
-                self.value=v;self.get_accessible().set_name(v);self.queue_draw()
+                self.value=v;self.get_accessible().set_name(tr(v));self.queue_draw()
             def paint(self,w,cr):
                 if not self.value:return False
                 self.layout_.set_text(self.value,-1);ink,_=self.layout_.get_pixel_extents();W=w.get_allocated_width();H=w.get_allocated_height();target_h=min(H-px(8),px((228 if getattr(self,'single',False) else 133) if self.countdown else 118));target_w=min(W-px(10),px(710 if self.countdown else 665));sx=target_w/max(1,self.ref_w,ink.width);sy=target_h/max(1,self.ref_h)
@@ -665,11 +674,11 @@ def make_application(source,wall=False):
                     sx=sy=min((W-px(12))/max(1,self.ref_w,ink.width),(H-px(8))/max(1,self.ref_h,ink.height));target_w=ink.width*sx;target_h=self.ref_h*sy
                 cr.set_source_rgb(*rgbhex(palette['Time left' if self.countdown else 'Local time']));cr.translate((W-target_w)/2,(H-target_h)/2);cr.scale(sx,sy);cr.move_to(-ink.x,-self.ref_y);inkdraw(cr,self.layout_,'Time left' if self.countdown else 'Local time',parts[self][0]);return False
         def switch(child,key,fn):
-            btn=style(Gtk.Button(),'switch');btn.set_relief(Gtk.ReliefStyle.NONE);btn.get_accessible().set_name(key);btn.set_tooltip_text('Switch numerals: 123 ↔ ١٢٣');btn.add(child);btn.connect('clicked',fn);return btn
+            btn=style(Gtk.Button(),'switch');btn.set_relief(Gtk.ReliefStyle.NONE);btn.get_accessible().set_name(tr(key));btn.set_tooltip_text(tr('Switch numerals: 123 ↔ ١٢٣'));btn.add(child);btn.connect('clicked',fn);return btn
         def pair(parent,countdown):
             a,b=Digits(False,countdown),Digits(True,countdown)
             if countdown:
-                group=box(True);group.pack_start(a,False,False,0);group.pack_start(b,False,False,0);btn=switch(group,'Countdown: switch display',lambda _:combos[2].set_active(0 if opts[2] in (2,3) else 2));btn.set_tooltip_text('Both displays or Arabic-Indic only');parent.pack_start(btn,False,False,0)
+                group=box(True);group.pack_start(a,False,False,0);group.pack_start(b,False,False,0);btn=switch(group,'Countdown: switch display',lambda _:combos[2].set_active(0 if opts[2] in (2,3) else 2));btn.set_tooltip_text(tr('Both displays or Arabic-Indic only'));parent.pack_start(btn,False,False,0)
             else:
                 st=Gtk.Stack();st.add_named(a,'normal');st.add_named(b,'arabisch');st.set_visible_child_name('normal');parent.pack_start(switch(st,'Clock: switch numerals',lambda _:st.set_visible_child_name('arabisch' if st.get_visible_child_name()=='normal' else 'normal')),False,False,0)
             return a,b
@@ -687,7 +696,7 @@ def make_application(source,wall=False):
             def __init__(self):
                 super().__init__();self.value='';self.eastern=False;self.connect('draw',self.draw_time)
             def get_text(self):return self.value
-            def set_text(self,v):self.value=v;self.get_accessible().set_name(v);self.queue_draw()
+            def set_text(self,v):self.value=v;self.get_accessible().set_name(tr(v));self.queue_draw()
             def draw_time(self,w,cr):
                 if not self.value:return False
                 lay=self.create_pango_layout(self.value);lay.set_auto_dir(False);fd=Pango.FontDescription.from_string('Amiri Bold' if self.eastern else 'DejaVu Sans Condensed Bold');fd.set_absolute_size(96*Pango.SCALE);lay.set_font_description(fd);ink=lay.get_pixel_extents()[0];W=self.get_allocated_width();H=self.get_allocated_height();a=min((W-px(18))/max(1,ink.width),px(79)/max(1,ink.height));cr.set_source_rgb(*rgbhex(palette['Next prayer time' if self.get_parent().get_parent().get_style_context().has_class('on') else 'Prayer times']));cr.translate((W-a*ink.width)/2,(H-a*ink.height)/2);cr.scale(a,a);cr.move_to(-ink.x,-ink.y);inkdraw(cr,lay,'Prayer times',parts[self][0]);return False
@@ -704,12 +713,12 @@ def make_application(source,wall=False):
                 else:t.manual=not t.eastern
                 ctx=t.get_style_context();(ctx.add_class if t.eastern else ctx.remove_class)('easttime');update()
             row.timebutton=switch(val,f'Prayer time {i+1}: switch numerals',flip);row.pack_start(row.timebutton,False,False,0);name.set_margin_start(px(45));row.pack_start(name,False,False,0)
-            row.eng=False;row.translation=lbl('arabname');row.wordbutton=switch(row.translation,f'Name {i+1}: Arabic or transliteration',lambda _,r=row:(setattr(r,'eng',not r.eng),update()));row.wordbutton.set_tooltip_text('Arabic / Transliteration');row.pack_end(row.wordbutton,False,False,0)
+            row.eng=False;row.translation=lbl('arabname');row.wordbutton=switch(row.translation,f'Name {i+1}: Arabic or transliteration',lambda _,r=row:(setattr(r,'eng',not r.eng),update()));row.wordbutton.set_tooltip_text(tr('Arabic / Transliteration'));row.pack_end(row.wordbutton,False,False,0)
             arabic.set_margin_end(px(8));row.pack_end(arabic,False,False,0);rows.pack_start(row,True,True,0);entries.append((row,name,arabic,val))
-        exp=Gtk.Expander();caption=lbl('legend-head','');exp.set_label_widget(caption);exp.get_accessible().set_name('الْأَرْقَام');exp.connect('notify::expanded',lambda w,_:caption.set_text('' if w.get_expanded() else 'الْأَرْقَام'));exp.set_expanded(True);root.pack_end(exp,False,False,0)
+        exp=Gtk.Expander();caption=lbl('legend-head','');exp.set_label_widget(caption);exp.get_accessible().set_name(tr('الْأَرْقَام'));exp.connect('notify::expanded',lambda w,_:caption.set_text('' if w.get_expanded() else 'الْأَرْقَام'));exp.set_expanded(True);root.pack_end(exp,False,False,0)
         strip=box(equal=True);exp.add(strip)
         for i,word in enumerate('ṣifr wāḥid ithnān thalātha arbaʿa khamsa sitta sabʿa thamāniya tisʿa ʿashara'.split()):
-            digits=str(i).translate(EASTERN);st=Gtk.Stack();st.set_homogeneous(True);solo=lbl('quiz-big',digits);idle=box(True);idle.set_valign(Gtk.Align.CENTER);idle.pack_start(solo,False,False,0);st.add_named(idle,'quiz');answer=box(True);answer.set_valign(Gtk.Align.CENTER);opened=lbl('quiz-big-open',digits);style(opened,'quiz-big');answer.pack_start(opened,False,False,0);answer.pack_start(lbl('legend-word',word),False,False,0);answer.pack_start(lbl('quiz-small',str(i)),False,False,0);st.add_named(answer,'answer');st.set_visible_child_name('quiz');card=switch(st,f'Number card {i}',lambda _,k=st:k.set_visible_child_name('answer' if k.get_visible_child_name()=='quiz' else 'quiz'));card.set_tooltip_text('Reveal pronunciation and number');strip.pack_start(card,True,True,0)
+            digits=str(i).translate(EASTERN);st=Gtk.Stack();st.set_homogeneous(True);solo=lbl('quiz-big',digits);idle=box(True);idle.set_valign(Gtk.Align.CENTER);idle.pack_start(solo,False,False,0);st.add_named(idle,'quiz');answer=box(True);answer.set_valign(Gtk.Align.CENTER);opened=lbl('quiz-big-open',digits);style(opened,'quiz-big');answer.pack_start(opened,False,False,0);answer.pack_start(lbl('legend-word',word),False,False,0);answer.pack_start(lbl('quiz-small',str(i)),False,False,0);st.add_named(answer,'answer');st.set_visible_child_name('quiz');card=switch(st,f'Number card {i}',lambda _,k=st:k.set_visible_child_name('answer' if k.get_visible_child_name()=='quiz' else 'quiz'));card.set_tooltip_text(tr('Reveal pronunciation and number'));strip.pack_start(card,True,True,0)
         def apply():
             mode=opts[2];g=count.get_parent();g.reorder_child(count,0 if mode==1 else 1);count.set_visible(mode!=2);count_ar.set_visible(mode!=3)
             for item in (count,count_ar):item.single=mode>=2;item.set_size_request(-1,px(265 if mode>=2 else 140));item.queue_draw()
@@ -754,8 +763,8 @@ def make_application(source,wall=False):
                 clk.last_system=system;apply()
                 if system:clk.set_visible_child_name('arabisch' if system==1 else 'normal');count.set_visible(system==2);count_ar.set_visible(system==1)
             if system:count.set_visible(system==2);count_ar.set_visible(system==1)
-            calendar(snap.get('date'));put(clock,page.clock[:5]);put(clock_ar,page.clock[:5].translate(EASTERN));put(count,page.countdown);put(count_ar,page.countdown.translate(EASTERN));put(date_label,sysnum(short_date(snap['date']) if snap.get('date') else page.date));put(hijri,sysnum(snap.get('hijri','')))
-            put(citylabel,'Location');sec=(snap['remaining'] if isinstance(snap.get('remaining'),int) else int(snap.get('clock','00:00:00')[-2:]))%10;card_second[0]=sec;strip.queue_draw();action=fx.get('second_card',1)
+            calendar(snap.get('date'));put(clock,page.clock[:5]);put(clock_ar,page.clock[:5].translate(EASTERN));put(count,page.countdown);put(count_ar,page.countdown.translate(EASTERN));put(date_label,sysnum(short_date(snap['date']) if snap.get('date') else tr(page.date)));put(hijri,sysnum(snap.get('hijri','')))
+            put(citylabel,tr('Location'));sec=controls.card_index(snap['remaining'] if isinstance(snap.get('remaining'),int) else int(snap.get('clock','00:00:00')[-2:]),fx.get('card_boundary','zero'));card_second[0]=sec;strip.queue_draw();action=fx.get('second_card',1)
             for j,c in enumerate(cardst):
                 c.set_margin_top(0);c.set_margin_bottom(0)
                 ctx=c.get_parent().get_style_context();(ctx.add_class if j==sec and action in (1,3) else ctx.remove_class)('second-hit')
@@ -775,8 +784,8 @@ def make_application(source,wall=False):
                 t.token=token;t.eastern=(system==1 if system else automatic(opts[0],t.manual,i==page.active))^bool((system or opts[0]) and getattr(t,'invert',False));put(t,tm.translate(EASTERN) if t.eastern else tm);ctx=row.get_style_context();(ctx.add_class if i==page.active else ctx.remove_class)('on')
             return True
         # Escape remains available to menus; the global double tap handles closing.
-        if wall:win.set_default_size(geo.width,geo.height);win.move(geo.x,geo.y)
-        else:win.fullscreen()
+        if wall and mode=='x11':win.set_default_size(geo.width,geo.height);win.move(geo.x,geo.y)
+        elif not wall:win.fullscreen()
         badgecss=Gtk.CssProvider();eventbtn.get_style_context().add_provider(badgecss,900);badge_state=[None]
         def badge():
             val=custom('white-days') or [0,76,8,100,0,0,art[7]];sig=(tuple(val),art[7]);
@@ -786,40 +795,42 @@ def make_application(source,wall=False):
                 provider=Gtk.CssProvider();provider.load_from_data(('label {color:'+val[6]+';text-shadow:none;}').encode());child.get_style_context().add_provider(provider,900)
         badge();GLib.timeout_add(500,lambda:(badge(),True)[1]);parts[eventbtn]=('white-days','Header','White Days')
         def editpart(w,key,g,title):
-            logo=key=='logo';white=key=='white-days';original=list(([art[0],art[4],8,100,0,0,art[7]] if logo else custom(key) or ([0,76,8,100,0,0,art[7]] if white else fx['bereiche'][g])));dlg=Gtk.Dialog(title='Element appearance · '+title,transient_for=win,modal=True);dlg.add_button('Cancel',Gtk.ResponseType.CANCEL);dlg.add_button('Apply',Gtk.ResponseType.OK);area=dlg.get_content_area();pad(area,18,14);mode=Gtk.ComboBoxText();options=('Off','Western digits','Arabic-Indic digits','Mixed digits','Squares','Solid logo') if logo else ('Plain text','Western digit fill','Arabic-Indic digit fill','Mixed digit fill');[mode.append_text(t) for t in options];mode.set_active(original[0]);col=WheelButton();rgba=Gdk.RGBA();rgba.parse(original[6]);col.set_rgba(rgba);alpha=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,5,100,1);alpha.set_value(original[1]);alpha.set_size_request(220,-1)
+            logo=key=='logo';white=key=='white-days';original=list(([art[0],art[4],8,100,0,0,art[7]] if logo else custom(key) or ([0,76,8,100,0,0,art[7]] if white else fx['bereiche'][g])));dlg=Gtk.Dialog(title=tr('Element appearance · '+title),transient_for=win,modal=True);dlg.add_button(tr('Cancel'),Gtk.ResponseType.CANCEL);dlg.add_button(tr('Apply'),Gtk.ResponseType.OK);area=dlg.get_content_area();pad(area,18,14);mode=Gtk.ComboBoxText();options=('Off','Western digits','Arabic-Indic digits','Mixed digits','Squares','Solid logo') if logo else ('Plain text','Western digit fill','Arabic-Indic digit fill','Mixed digit fill');[mode.append_text(tr(t)) for t in options];mode.set_active(original[0]);col=WheelButton();rgba=Gdk.RGBA();rgba.parse(original[6]);col.set_rgba(rgba);alpha=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,5,100,1);alpha.set_value(original[1]);alpha.set_size_request(220,-1)
             for label,widget in [('Appearance',mode),('Text or artwork color',col),('Opacity (%)',alpha)]:
                 if white and widget==mode:continue
-                area.pack_start(Gtk.Label(label=label),False,False,4);area.pack_start(widget,False,False,3)
+                area.pack_start(Gtk.Label(label=tr(label)),False,False,4);area.pack_start(widget,False,False,3)
             keep=None;rownum=next((j for j,(r,n,a,t) in enumerate(entries) if w in (r.translation,n,a,t)),None)
             if rownum is not None:
-                keep=Gtk.CheckButton(label='Keep this name Arabic · click to switch');keep.set_active(fx.get('keep_arabic',{}).get(str(rownum),False));area.pack_start(keep,False,False,2)
+                keep=Gtk.CheckButton(label=tr('Keep this name Arabic · click to switch'));keep.set_active(fx.get('keep_arabic',{}).get(str(rownum),False));area.pack_start(keep,False,False,2)
             nextcolor=None;nextmode=None
             if g in ('Prayer times','Prayer names'):
-                nextcolor=WheelButton();ac=Gdk.RGBA();ac.parse(fx.get('next_color','#ffffff'));nextcolor.set_rgba(ac);nextcolor.get_accessible().set_name('Next prayer color');area.pack_start(Gtk.Label(label='Next prayer color · name and time'),False,False,3);area.pack_start(nextcolor,False,False,2);nextcolor.connect('color-set',lambda b:(active_preview.update(color='#%02x%02x%02x'%tuple(round(v*255) for v in (b.get_rgba().red,b.get_rgba().green,b.get_rgba().blue))),win.queue_draw()))
-                area.pack_start(Gtk.Label(label='When this prayer is next'),False,False,3);nextmode=Gtk.ComboBoxText();nextmode.get_accessible().set_name('When this prayer is next');[nextmode.append_text(t) for t in ('Keep normal appearance','Plain text','Western digit fill','Arabic-Indic digit fill','Mixed digit fill')];nextmode.set_active(fx.get('next_fill',{}).get(key,-1)+1);area.pack_start(nextmode,False,False,2)
+                nextcolor=WheelButton();ac=Gdk.RGBA();ac.parse(fx.get('next_color','#ffffff'));nextcolor.set_rgba(ac);nextcolor.get_accessible().set_name(tr('Next prayer color'));area.pack_start(Gtk.Label(label=tr('Next prayer color · name and time')),False,False,3);area.pack_start(nextcolor,False,False,2);nextcolor.connect('color-set',lambda b:(active_preview.update(color='#%02x%02x%02x'%tuple(round(v*255) for v in (b.get_rgba().red,b.get_rgba().green,b.get_rgba().blue))),win.queue_draw()))
+                area.pack_start(Gtk.Label(label=tr('When this prayer is next')),False,False,3);nextmode=Gtk.ComboBoxText();nextmode.get_accessible().set_name(tr('When this prayer is next'));[nextmode.append_text(tr(t)) for t in ('Keep normal appearance','Plain text','Western digit fill','Arabic-Indic digit fill','Mixed digit fill')];nextmode.set_active(fx.get('next_fill',{}).get(key,-1)+1);area.pack_start(nextmode,False,False,2)
             cardmode=None;cityurl=None
             if g=='Number cards':
-                area.pack_start(Gtk.Label(label='Follow seconds · last digit'),False,False,4);cardmode=Gtk.ComboBoxText();[cardmode.append_text(t) for t in ('Off','Highlight','Reveal answer','Highlight and reveal')];cardmode.set_active(fx.get('second_card',1));area.pack_start(cardmode,False,False,2)
+                area.pack_start(Gtk.Label(label=tr('Follow seconds · last digit')),False,False,4);cardmode=Gtk.ComboBoxText();[cardmode.append_text(tr(t)) for t in ('Off','Highlight','Reveal answer','Highlight and reveal')];cardmode.set_active(fx.get('second_card',1));area.pack_start(cardmode,False,False,2)
+                boundary=boundary_picker();
             if w==citylabel:
-                area.pack_start(Gtk.Label(label='Official Fazilet city link (English timetable)'),False,False,4);cityurl=Gtk.Entry();cityurl.set_width_chars(55);cityurl.set_text(citydata.SOURCE);area.pack_start(cityurl,False,False,2);citymsg=Gtk.Label();area.pack_start(citymsg,False,False,2)
+                area.pack_start(Gtk.Label(label=tr('Official Fazilet city link (English timetable)')),False,False,4);cityurl=Gtk.Entry();cityurl.set_width_chars(55);cityurl.set_text(citydata.SOURCE);area.pack_start(cityurl,False,False,2);citymsg=Gtk.Label();area.pack_start(citymsg,False,False,2)
             auto_box=None
             if g in ('Time left','Local time','Prayer times'):
-                auto_box=Gtk.CheckButton(label='Original colors by time remaining');auto_box.set_active(fx.get('left_auto',{}).get(key,False));area.pack_start(auto_box,False,False,3);buttons=box(gap=4);area.pack_start(buttons,False,False,3)
+                auto_box=Gtk.CheckButton(label=tr('Original colors by time remaining'));auto_box.set_active(fx.get('left_auto',{}).get(key,False));area.pack_start(auto_box,False,False,3);buttons=box(gap=4);area.pack_start(buttons,False,False,3)
                 def choose(btn,value):
                     c=Gdk.RGBA();c.parse(value);col.set_rgba(c);auto_box.set_active(False)
                 for label,value in left_swatches(fx['bereiche'][g][6]):
-                    b=Gtk.Button(label=label);buttons.pack_start(b,False,False,0);b.connect('clicked',choose,value)
+                    b=Gtk.Button(label=tr(label));buttons.pack_start(b,False,False,0);b.connect('clicked',choose,value)
                 col.connect('color-set',lambda *_:auto_box.set_active(False))
             sliders={};artmotion=None
             if logo:
-                animsel=Gtk.ComboBoxText();animsel.get_accessible().set_name('Animation style');[animsel.append_text(t) for t in ['Still', 'Cycle digits', 'Alternate numeral systems', 'Rotate clockwise', 'Cycle, alternate and rotate', 'Wave · bottom left to top right', 'Wave · left to right', 'Wave · right to left', 'Wave · bottom to top']];animsel.set_active(fx['bewegung']);area.pack_start(animsel,False,False,2)
-                artmotion=Gtk.CheckButton(label='Animate artwork');artmotion.set_active(fx.get('animate_art',True));area.pack_start(artmotion,False,False,3)
-                movementbox=Gtk.Expander(label='Wave and screen movement');mb=box(True,3);movementbox.add(mb);area.pack_start(movementbox,False,False,0);bouncebtn=Gtk.CheckButton(label='Bounce around the screen');bouncebtn.set_active(fx.get('bounce',False));mb.pack_start(bouncebtn,False,False,0);params={}
-                ws=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,1,180,1);ws.set_digits(0);ws.set_value(round(60/wave_seconds(fx)));ws.get_accessible().set_name('Wave speed');area.pack_start(Gtk.Label(label='Wave speed · slide right for faster'),False,False,0);area.pack_start(ws,False,False,0)
+                animsel=Gtk.ComboBoxText();animsel.get_accessible().set_name(tr('Animation style'));[animsel.append_text(tr(t)) for t in ['Still', 'Cycle digits', 'Alternate numeral systems', 'Rotate clockwise', 'Cycle, alternate and rotate', 'Wave · bottom left to top right', 'Wave · left to right', 'Wave · right to left', 'Wave · bottom to top']];animsel.set_active(fx['bewegung']);area.pack_start(animsel,False,False,2)
+                artmotion=Gtk.CheckButton(label=tr('Animate artwork'));artmotion.set_active(fx.get('animate_art',True));area.pack_start(artmotion,False,False,3)
+                movementbox=Gtk.Expander(label=tr('Wave and screen movement'));mb=box(True,3);movementbox.add(mb);area.pack_start(movementbox,False,False,0);bouncebtn=Gtk.CheckButton(label=tr('Bounce around the screen'));bouncebtn.set_active(fx.get('bounce',False));mb.pack_start(bouncebtn,False,False,0);params={}
+                ws=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,1,180,1);ws.set_digits(0);ws.set_value(round(60/wave_seconds(fx)));ws.get_accessible().set_name(tr('Wave speed'));area.pack_start(Gtk.Label(label=tr('Wave speed · slide right for faster')),False,False,0);area.pack_start(ws,False,False,0)
                 for param,title,lo,hi,base in [('wave_width','Wave width (%)',5,80,30),('wave_contrast','Wave contrast (%)',10,95,66),('bounce_speed','Travel speed (px/s)',10,300,80),('bounce_size','Moving logo size limit (%)',10,90,38)]:
-                    linebox=box(gap=8);mb.pack_start(linebox,False,False,0);linebox.pack_start(Gtk.Label(label=title),False,False,0);spin=Gtk.SpinButton.new_with_range(lo,hi,1);spin.set_value(fx.get(param,base));spin.get_accessible().set_name(title);linebox.pack_end(spin,False,False,0);params[param]=spin
+                    linebox=box(gap=8);mb.pack_start(linebox,False,False,0);linebox.pack_start(Gtk.Label(label=tr(title)),False,False,0);spin=Gtk.SpinButton.new_with_range(lo,hi,1);spin.set_value(fx.get(param,base));spin.get_accessible().set_name(tr(title));linebox.pack_end(spin,False,False,0);params[param]=spin
+                brightness=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,200,1);brightness.set_value(fx.get('logo_brightness',100));brightness.get_accessible().set_name(tr('Logo brightness (%)'));area.pack_start(Gtk.Label(label=tr('Logo brightness (%)')),False,False,2);area.pack_start(brightness,False,False,0)
                 for field,label,upper in [(6,'Number of digits',12000),(3,'Logo size (px)',2200)]:
-                    scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,100,upper,10);scale.set_digits(0);scale.set_round_digits(0);scale.set_value(art[field]);scale.get_accessible().set_name(label);scale.connect('change-value',lambda s,scroll,v:(s.set_value(10*round(v/10)),True)[1]);area.pack_start(Gtk.Label(label=label),False,False,3);area.pack_start(scale,False,False,3);sliders[field]=scale
+                    scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,100,upper,10);scale.set_digits(0);scale.set_round_digits(0);scale.set_value(art[field]);scale.get_accessible().set_name(tr(label));scale.connect('change-value',lambda s,scroll,v:(s.set_value(10*round(v/10)),True)[1]);area.pack_start(Gtk.Label(label=tr(label)),False,False,3);area.pack_start(scale,False,False,3);sliders[field]=scale
             changed_color=[False];saved_art_color=art[7]
             def preview_color(*_):
                 c=col.get_rgba();hexcol='#%02x%02x%02x'%tuple(round(t*255) for t in (c.red,c.green,c.blue));changed_color[0]=True
@@ -834,17 +845,17 @@ def make_application(source,wall=False):
                         try:
                             res=subprocess.run([sys.executable,citydata.__file__,'location',cityurl.get_text()],capture_output=True,text=True,timeout=23)
                             if res.returncode:raise ValueError('Could not verify city, timezone and current times. Previous location kept.')
-                            citydata.sync_city();put(citylabel,'Location');win.set_title('Prayer Times · '+citydata.CITY)
+                            citydata.sync_city();put(citylabel,tr('Location'));win.set_title(tr('Prayer Times · ')+tr(citydata.CITY))
                         except (ValueError,OSError,subprocess.TimeoutExpired) as exc:citymsg.set_text(str(exc));return
                     if changed_color[0] and not logo:fx.setdefault('fixed_ink',{})[key]=True
-                    if cardmode is not None:fx['second_card']=cardmode.get_active()
+                    if cardmode is not None:fx['second_card']=cardmode.get_active();boundary_setting.set_active_id(boundary.get_active_id())
                     if keep is not None:
                         prior=fx.setdefault('keep_arabic',{}).get(str(rownum),False);fx['keep_arabic'][str(rownum)]=keep.get_active()
                         if prior!=keep.get_active():entries[rownum][0].eng=False
                     if nextcolor is not None and active_preview:fx['next_color']=active_preview['color']
                     if nextmode is not None:fx.setdefault('next_fill',{})[key]=nextmode.get_active()-1
                     if auto_box is not None:fx.setdefault('left_auto',{})[key]=auto_box.get_active()
-                    if artmotion is not None:fx['wave_speed']=round(ws.get_value());fx.update({k:v.get_value_as_int() for k,v in params.items()});fx['bounce']=bouncebtn.get_active();motionc.set_active(animsel.get_active());fx['animate_art']=artmotion.get_active();writefx()
+                    if artmotion is not None:fx['logo_brightness']=round(brightness.get_value());fx['wave_speed']=round(ws.get_value());fx.update({k:v.get_value_as_int() for k,v in params.items()});fx['bounce']=bouncebtn.get_active();motionc.set_active(animsel.get_active());fx['animate_art']=artmotion.get_active();writefx()
                     for field,scale in sliders.items():artwidgets[field].set_value(10*round(scale.get_value()/10))
                     if logo:artwidgets[0].set_active(original[0]);artwidgets[4].set_value(original[1]);artwidgets[7].set_rgba(c);art[7]=original[6];store(artpath,art);baseart.queue_draw();frontart.queue_draw()
                     else:fx.setdefault('elements',{})[key]=original;writefx();badge()
@@ -852,7 +863,7 @@ def make_application(source,wall=False):
                 active_preview.clear();previews.pop(key,None);badge();win.queue_draw();dlg.destroy()
             dlg.connect('response',apply);dlg.show_all()
         def background_editor():
-            dlg=Gtk.Dialog(title='Edit background',transient_for=win,modal=True);dlg.add_button('Done',Gtk.ResponseType.CLOSE);area=dlg.get_content_area();pad(area,14,10);row=box(gap=10);area.pack_start(row,False,False,3);row.pack_start(Gtk.Label(label='Background color'),False,False,0);c=Gdk.RGBA();c.parse(palette['Background']);sw=WheelButton(rgba=c);row.pack_end(sw,False,False,0)
+            dlg=Gtk.Dialog(title=tr('Edit background'),transient_for=win,modal=True);dlg.add_button(tr('Done'),Gtk.ResponseType.CLOSE);area=dlg.get_content_area();pad(area,14,10);row=box(gap=10);area.pack_start(row,False,False,3);row.pack_start(Gtk.Label(label=tr('Background color')),False,False,0);c=Gdk.RGBA();c.parse(palette['Background']);sw=WheelButton(rgba=c);row.pack_end(sw,False,False,0)
             def recolor(b):
                 c=b.get_rgba();palette['Background']='#%02x%02x%02x'%tuple(round(v*255) for v in (c.red,c.green,c.blue));store(palpath,palette);palcss();win.queue_draw()
             sw.connect('color-set',recolor);rr.reparent(area)
@@ -877,21 +888,25 @@ def make_application(source,wall=False):
             Gdk.Event.handler_set(route_event,None)
         # One entry point per editor; keep layout and device settings separate.
         for duplicate in [rb,motionc.get_parent(),*[artwidgets[i].get_parent() for i in (0,3,4,6,7)]]:duplicate.set_no_show_all(True);duplicate.hide()
-        saver=Gtk.CheckButton(label='CPU saver · logo and rain');saver.set_active(fx.get('cpu_saver',False));saver.connect('toggled',lambda btn:(readfx(),fx.update(cpu_saver=btn.get_active()),writefx()));panel.pack_start(saver,False,False,0)
-        shortcut=Gtk.Button(label='Edit Arch logo');shortcut.connect('clicked',lambda *_:(pop.popdown(),editpart(win,'logo','','Arch logo')));panel.pack_start(shortcut,False,False,0)
+        saver=Gtk.CheckButton(label=tr('CPU saver · logo and rain'));saver.set_active(fx.get('cpu_saver',False));saver.connect('toggled',lambda btn:(readfx(),fx.update(cpu_saver=btn.get_active()),writefx()));panel.pack_start(saver,False,False,0)
+        shortcut=Gtk.Button(label=tr('Edit Arch logo'));shortcut.connect('clicked',lambda *_:(pop.popdown(),editpart(win,'logo','','Arch logo')));panel.pack_start(shortcut,False,False,0)
+        ui.add_setting(Gtk, panel)
         groups_ui={};existing=list(panel.get_children())
         for heading in ('Board and language','Artwork and styles','Learning cards','Display and schedule'):
-            ex=Gtk.Expander(label=heading);group=box(True,5);ex.add(group);panel.pack_start(ex,False,False,0);groups_ui[heading]=group
+            ex=Gtk.Expander(label=tr(heading));group=box(True,5);ex.add(group);panel.pack_start(ex,False,False,0);groups_ui[heading]=group
         for item in existing:
             if item is rb:continue
             label=item.get_text() if isinstance(item,Gtk.Label) else '';group='Board and language'
             if item in (saver,shortcut,more,fxbtn,launchmenu,paints):group='Artwork and styles'
-            if item in (scombo,below,texture) or label in ('Seconds learning card','Seconds card lettering'):group='Learning cards'
+            if item in (scombo,below,texture,boundary_label,boundary_setting) or label in (tr('Seconds learning card'),tr('Seconds card lettering')):group='Learning cards'
             if item in (edit,) or label.startswith('Monitor schedule'):group='Display and schedule'
             item.reparent(groups_ui[group])
-        hint=Gtk.Label(label='Right-click the background for rain, or an item for its appearance.');hint.set_line_wrap(True);panel.pack_end(hint,False,False,2);panel.show_all()
+        hint=Gtk.Label(label=tr('Right-click the background for rain, or an item for its appearance.'));hint.set_line_wrap(True);panel.pack_end(hint,False,False,2);panel.show_all()
         win.show_all()
-        if wall:gear.hide();close.hide();win.get_window().lower();win.get_window().set_pass_through(True)
+        if wall:
+            gear.hide();close.hide()
+            if mode=='x11':win.get_window().lower()
+            win.get_window().set_pass_through(True)
         apply();update();timer=GLib.timeout_add_seconds(1,update)
         def cleanup(*_):GLib.source_remove(frametimer[0]);GLib.source_remove(timer);Gtk.StyleContext.remove_provider_for_screen(screen,css)
         win.connect('destroy',cleanup)
@@ -900,10 +915,15 @@ def make_application(source,wall=False):
 
 
 def main():
+    from gi.repository import GLib
+    ui.watch_preference(GLib)
     def source():
         import data
         return data.snapshot()
 
+    if '--bar' in sys.argv:
+        from prayer_bar import run
+        return run(source)
     return make_application(source,'--wall' in sys.argv).run(sys.argv[:1])
 
 

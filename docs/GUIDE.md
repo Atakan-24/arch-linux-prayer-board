@@ -57,7 +57,7 @@ Go to **Settings → Artwork and styles → Colors and Desert Style**. Type a ne
 | Lowering FPS makes the animation less smooth | Expected: fewer frames are drawn. To change how fast the wave crosses the logo, use **Wave speed**, not FPS. |
 | No Polybar buttons or Hermes after install | Those are integrations on the photographed desktop, not dependencies or things the installer sets up. |
 
-**Tested:** installation, live timetable refresh and a visible GTK window on Arch Linux/X11. **Not verified:** wallpaper behaviour on Wayland or other window managers; installation on other distributions. The user installer does not configure screen brightness, locking, reminders or login startup.
+**Tested:** installation, live timetable refresh and a visible GTK window on Arch Linux/X11. The bar and wallpaper were also exercised under headless Sway. See [platform support](PLATFORMS.md) for behavior and fallbacks. Installation on other distributions is unverified. The user installer does not configure screen brightness, locking, reminders or login startup.
 
 ## Where things live
 
