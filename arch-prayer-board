@@ -2,10 +2,11 @@
 set -eu
 app="$HOME/.local/share/arch-prayer-board"
 case "${1:-}" in
+ --waybar|--polybar) exec /usr/bin/python3 "$app/prayer_bar.py" "${1#--}";;
  --refresh) exec /usr/bin/python3 "$app/data.py" refresh;;
  --location) exec /usr/bin/python3 "$app/city-picker.py";;
  --wall|--bar|'') ;;
- *) echo 'Options: --wall, --bar, --location, --refresh' >&2;exit 2;;
+ *) echo 'Options: --wall, --bar, --location, --refresh, --waybar, --polybar' >&2;exit 2;;
 esac
 # Refresh without delaying the window. Never discard a valid cache on failure.
 ( /usr/bin/python3 - "$app" <<'PY'

@@ -13,6 +13,53 @@ def caption(snap):
     return tr('No next prayer confirmed' if snap.get('rows') else 'Prayer times unavailable')
 
 
+def bar_lines(snap, layout):
+    lines = [('time', caption(snap))]
+    seconds = snap.get('remaining')
+    if isinstance(seconds, int) and seconds >= 0 and layout != 'hidden':
+        hours, rest = divmod(seconds, 3600)
+        minutes, seconds = divmod(rest, 60)
+        lines.insert(0 if layout == 'above' else 1, ('countdown', f'{hours:02}:{minutes:02}:{seconds:02}'))
+    return lines
+
+
+def timetable(snap):
+    return '\n'.join(f'{prayer_name(name)}   {tm}' for name, tm in snap.get('rows', [])) or tr('No confirmed timetable')
+
+
+def panel(snap, fmt):
+    import json
+    if fmt == 'waybar':
+        return json.dumps({'text': caption(snap), 'tooltip': timetable(snap)}, ensure_ascii=False)
+    return caption(snap)
+
+
+DEFAULTS = dict(edge='top', monitor=-1, x=6, y=6, layout='below', time='#ffffff', countdown='#ffc857', box='#243040')
+EDGES = ('top', 'bottom', 'left', 'right', 'free')
+LAYOUTS = ('below', 'above', 'hidden')
+
+
+def settings(path):
+    import json, re
+    prefs = DEFAULTS.copy()
+    try:
+        raw = json.loads(path.read_text())
+    except (OSError, ValueError):
+        raw = {}
+        try:
+            if path.with_name('bar-position').read_text().strip() == 'left':
+                prefs['edge'] = 'free'
+        except OSError:
+            pass
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            if ((k == 'edge' and v in EDGES) or (k == 'layout' and v in LAYOUTS)
+                    or (k in ('time','countdown','box') and isinstance(v,str) and re.fullmatch(r'#[0-9a-fA-F]{6}',v))
+                    or (k in ('monitor','x','y') and type(v) is int and (-1 if k=='monitor' else 0) <= v <= 65535)):
+                prefs[k] = v
+    return prefs
+
+
 def run(source):
     import gi
     gi.require_version('Gtk', '3.0')
@@ -35,43 +82,100 @@ def run(source):
         body.add(menu)
         rows = Gtk.Label()
         menu.add(rows)
-        path = Path(os.getenv('XDG_CONFIG_HOME') or Path.home()/'.config')/'arch-prayer-board'/'bar-position'
-        try:
-            left = path.read_text().strip() == 'left'
-        except OSError:
-            left = False
+        from gi.repository import Gdk
+        from ui_language import preference_path
+        import json
+        from tempfile import NamedTemporaryFile
+        path = preference_path().with_name('bar.json')
+        prefs = settings(path)
+        label = Gtk.Label()
+        toggle.add(label)
+        css = Gtk.CssProvider()
+        toggle.get_style_context().add_provider(css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        display = win.get_display()
 
         def position(*_):
-            if mode == 'layer':
-                layer.set_anchor(win, layer.Edge.LEFT, left)
-                layer.set_margin(win, layer.Edge.TOP, 6)
-                layer.set_margin(win, layer.Edge.LEFT, 6 if left else 0)
-            elif mode == 'x11':
-                display = win.get_display()
-                monitor = display.get_primary_monitor() or display.get_monitor(0)
-                if monitor:
-                    area = monitor.get_workarea()
-                    win.move(area.x + (6 if left else max(0, (area.width-win.get_size()[0])//2)), area.y+6)
+            if mode == 'window':
+                return
+            idx = prefs['monitor']
+            monitor = (display.get_monitor(idx) if 0 <= idx < display.get_n_monitors() else None)
+            monitor = monitor or display.get_primary_monitor() or display.get_monitor(0)
+            if not monitor:
+                return
+            area = monitor.get_workarea() if mode == 'x11' else monitor.get_geometry()
+            width, height = win.get_size()
+            mx, my = max(0,area.width-width), max(0,area.height-height)
+            edge = prefs['edge']
+            x,y = {'top':(mx//2,6),'bottom':(mx//2,my-6),'left':(6,my//2),
+                   'right':(mx-6,my//2),'free':(prefs['x'],prefs['y'])}[edge]
+            x,y = max(0,min(mx,x)),max(0,min(my,y))
+            if mode == 'x11':
+                win.move(area.x+x,area.y+y)
+            else:
+                layer.set_monitor(win,monitor)
+                for name in EDGES[:4]:
+                    side = getattr(layer.Edge,name.upper())
+                    active = name == edge or (edge == 'free' and name in ('top','left'))
+                    layer.set_anchor(win, side, active)
+                    layer.set_margin(win, side, (x if name=='left' else y) if edge=='free' and active else 6 if active else 0)
 
         def action(label, callback):
             button = Gtk.Button(label=tr(label))
             button.connect('clicked', callback)
             menu.add(button)
 
-        def move(button):
-            nonlocal left
-            left = not left
-            position()
-            try:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text('left' if left else 'center')
-            except OSError as exc:
-                print(exc, file=sys.stderr)
-            button.set_label(tr('Move to top center' if left else 'Move to upper left'))
-            toggle.set_active(False)
-
-        if mode != 'window':
-            action('Move to top center' if left else 'Move to upper left', move)
+        def edit(*_):
+            dialog = Gtk.Dialog(title=tr('Bar settings'), transient_for=win, modal=True)
+            dialog.add_buttons(tr('Cancel'), Gtk.ResponseType.CANCEL, tr('Apply'), Gtk.ResponseType.OK)
+            grid = Gtk.Grid(column_spacing=10,row_spacing=6,margin=12)
+            dialog.get_content_area().add(grid)
+            readers = {}
+            def field(key,title,widget,read):
+                row = len(readers)
+                grid.attach(Gtk.Label(label=tr(title), xalign=0),0,row,1,1)
+                grid.attach(widget,1,row,1,1)
+                readers[key] = read
+            def choice(key,title,options):
+                widget = Gtk.ComboBoxText()
+                for value,name in options:
+                    widget.append(str(value),tr(name))
+                if not widget.set_active_id(str(prefs[key])):
+                    widget.set_active(0)
+                field(key,title,widget,widget.get_active_id)
+            choice('layout','Countdown row',[(v,v.title()) for v in LAYOUTS])
+            for key,title in [('time','Prayer time'),('countdown','Countdown'),('box','Box background')]:
+                color = Gdk.RGBA(); color.parse(prefs[key])
+                picker = Gtk.ColorButton.new_with_rgba(color)
+                def rgb(w=picker):
+                    c = w.get_rgba()
+                    return '#%02x%02x%02x' % tuple(round(255*n) for n in (c.red,c.green,c.blue))
+                field(key,title,picker,rgb)
+            if mode != 'window':
+                choice('edge','Placement',[(v,'Left edge' if v=='left' else v.title()) for v in EDGES])
+                monitors = [(-1,'Automatic')]
+                for i in range(display.get_n_monitors()):
+                    m = display.get_monitor(i)
+                    monitors.append((i,f'{i+1}: {m.get_model() or "Monitor"}'))
+                choice('monitor','Monitor',monitors)
+                for key in ('x','y'):
+                    spin = Gtk.SpinButton.new_with_range(0,65535,1)
+                    spin.set_value(prefs[key]); field(key,'Free '+key.upper(),spin,spin.get_value_as_int)
+            else:
+                grid.attach(Gtk.Label(label=tr('Your desktop positions this window.')),0,len(readers),2,1)
+            dialog.show_all()
+            if dialog.run() == Gtk.ResponseType.OK:
+                prefs.update({k:fn() for k,fn in readers.items()})
+                prefs['monitor'] = int(prefs['monitor'])
+                try:
+                    path.parent.mkdir(parents=True,exist_ok=True)
+                    with NamedTemporaryFile('w',dir=path.parent,delete=False) as f:
+                        json.dump(prefs,f)
+                    os.replace(f.name,path)
+                except OSError as exc:
+                    print(exc,file=sys.stderr)
+                paint(); toggle.set_active(False); update(); position()
+            dialog.destroy()
+        action('Bar settings',edit)
         def open_board(*_):
             toggle.set_active(False)
             subprocess.Popen([sys.executable,str(Path(__file__).with_name('view.py'))])
@@ -82,16 +186,20 @@ def run(source):
                 snap = source()
             except (ValueError, OSError, KeyError, TypeError):
                 snap = {}
-            toggle.set_label(caption(snap) + (' ▴' if toggle.get_active() else ' ▾'))
-            rows.set_text('\n'.join(f'{prayer_name(name)}   {tm}' for name, tm in snap.get('rows', [])) or tr('No confirmed timetable'))
+            lines = bar_lines(snap,prefs['layout'])
+            label.set_markup('\n'.join('<span foreground="%s">%s</span>' % (prefs[key],GLib.markup_escape_text(value)) for key,value in lines))
+            rows.set_text(timetable(snap))
             return True
         def disclose(*_):
             menu.set_visible(toggle.get_active())
             update()
+        def paint():
+            css.load_from_data(('button { background-image: none; background-color: %s; }' % prefs['box']).encode())
+        paint()
         toggle.connect('toggled', disclose)
         update()
         win.connect('size-allocate', position)
-        if mode == 'x11':
+        if mode != 'window':
             screen = win.get_screen()
             monitor_handler = screen.connect('monitors-changed', position)
             win.connect('destroy', lambda *_: screen.disconnect(monitor_handler))
@@ -103,3 +211,8 @@ def run(source):
         win.connect('destroy', lambda *_: GLib.source_remove(timer))
     app.connect('activate', activate)
     return app.run(sys.argv[:1])
+
+
+if __name__ == '__main__':
+    from data import snapshot
+    print(panel(snapshot(),sys.argv[1]))

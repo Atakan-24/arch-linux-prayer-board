@@ -1,7 +1,8 @@
-"""Run on a disposable display/profile: python tests/smoke_bar.py [x11|layer]."""
+"""Run on a disposable display/profile: python tests/smoke_bar.py [x11|layer|window]."""
+import os
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'app'))
+sys.path.insert(0, os.environ.get('BOARD_TEST_APP') or str(Path(__file__).resolve().parents[1]/'app'))
 import gi
 gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk, GLib
@@ -17,23 +18,36 @@ if __name__ == '__main__':
             mode, layer = backend(win.get_display())
             assert mode == expected
             toggle, menu = win.get_child().get_children()
-            assert not menu.get_visible() and 'Fajr · 04:12' in toggle.get_label()
+            assert not menu.get_visible() and toggle.get_child().get_text() == 'Fajr · 04:12\n00:01:01'
             toggle.clicked()
             assert menu.get_visible() and '04:12' in menu.get_children()[0].get_text()
+            def apply():
+                dialog, = [w for w in Gtk.Window.list_toplevels() if isinstance(w,Gtk.Dialog) and w.get_visible()]
+                grid = dialog.get_content_area().get_children()[0]
+                grid.get_child_at(1,0).set_active_id('above')
+                if mode != 'window':
+                    grid.get_child_at(1,4).set_active_id('free')
+                    grid.get_child_at(1,5).set_active_id('0')
+                    grid.get_child_at(1,6).set_value(26)
+                dialog.response(Gtk.ResponseType.OK)
+                return False
+            GLib.idle_add(apply)
             menu.get_children()[1].clicked()
+            assert toggle.get_child().get_text() == '00:01:01\nFajr · 04:12'
             assert not menu.get_visible()
             def moved():
                 try:
                     if layer:
                         assert layer.get_anchor(win, layer.Edge.LEFT) and layer.get_layer(win) == layer.Layer.TOP
-                    else:
+                        assert layer.get_margin(win, layer.Edge.LEFT) == 26
+                    elif mode == 'x11':
                         from gi.repository import GdkX11
                         import subprocess
                         xid = GdkX11.X11Window.get_xid(win.get_window())
                         props = subprocess.check_output(['xprop', '-id', str(xid), '_NET_WM_WINDOW_TYPE', '_NET_WM_STATE'], text=True)
                         assert '_NET_WM_WINDOW_TYPE_DOCK' in props, props
-                        geo = win.get_display().get_primary_monitor().get_workarea()
-                        assert abs(win.get_position()[0] - geo.x - 6) < 3, win.get_position()
+                        geo = win.get_display().get_monitor(0).get_workarea()
+                        assert abs(win.get_position()[0] - geo.x - 26) < 3, win.get_position()
                     passed.append(True)
                 finally:
                     win.destroy()
@@ -44,6 +58,6 @@ if __name__ == '__main__':
             raise
         return False
     GLib.timeout_add(450, check)
-    run(lambda: {'rows':[('Fajr','04:12')], 'next_label':'Fajr','next_time':'04:12'})
+    run(lambda: {'rows':[('Fajr','04:12')], 'next_label':'Fajr','next_time':'04:12','remaining':61})
     assert passed
     print(expected, 'bar mapped, dropdown and move verified')

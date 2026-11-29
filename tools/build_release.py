@@ -1,4 +1,4 @@
-"""Build 0.3.0 from a reviewed public allowlist. Usage: python3 tools/build_release.py OUTDIR"""
+"""Build 0.4.0 from a reviewed public allowlist. Usage: python3 tools/build_release.py OUTDIR"""
 import gzip
 import hashlib
 import io
@@ -7,7 +7,7 @@ import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = 'arch-prayer-board-0.3.0'
+NAME = 'arch-prayer-board-0.4.0'
 FILES = '''README.md README.de.md install.sh arch-prayer-board
 app/board_controls.py app/board_platform.py app/city-list.json app/city-picker.py app/data.py app/prayer_bar.py app/ui_language.py app/view.py
 docs/GALLERY.md docs/GUIDE.md docs/GUIDE.de.md docs/PLATFORMS.md

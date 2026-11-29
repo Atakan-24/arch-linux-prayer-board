@@ -58,7 +58,21 @@ def _catalog(source: str) -> dict[str, str]:
     return {key: value for key, value in (line.split('|', 1) for line in source.splitlines())}
 
 
-DE = _catalog('''Time|Uhrzeit
+DE = _catalog('''Bar settings|Leisteneinstellungen
+Countdown row|Countdown-Zeile
+Box background|Boxhintergrund
+Below|Darunter
+Above|Darüber
+Hidden|Ausgeblendet
+Placement|Position
+Top|Oben
+Bottom|Unten
+Left edge|Linker Rand
+Right|Rechts
+Free|Frei
+Automatic|Automatisch
+Your desktop positions this window.|Dein Desktop positioniert dieses Fenster.
+Time|Uhrzeit
 Display & power|Anzeige und Energie
 Quiet rendering after board inactivity|Ruhige Anzeige bei inaktiver Tafel
 Dim board after inactivity|Tafel bei Inaktivität abdunkeln
