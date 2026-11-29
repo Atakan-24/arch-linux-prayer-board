@@ -20,11 +20,11 @@ def preferences(raw=None):
     return result
 
 
-def read(path):
+def read(path, fallback=None):
     try:
         return preferences(json.loads(path.read_text()))
     except (OSError, ValueError):
-        return preferences()
+        return preferences(fallback)
 
 
 def value(text, prefs, quiet=False):

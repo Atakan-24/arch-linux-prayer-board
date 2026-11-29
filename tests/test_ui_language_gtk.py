@@ -40,6 +40,58 @@ def separate_application(test):
 @unittest.skipUnless(Gtk and os.getenv('DISPLAY'), 'requires GTK 3 and an isolated X display')
 class BoardLanguage(unittest.TestCase):
     @separate_application
+    def test_fresh_render_and_confirmed_reset(self):
+        import json
+        import view
+        from gi.repository import GLib, Gdk
+        snap=dict(date='2026-11-28',clock='11:37:53',available=True,rows=list(zip(('Imsak','Fajr','Sunrise','Dhuhr','Asr','Maghrib','Isha'),('04:00','04:20','06:00','11:50','14:30','17:00','18:30'))),next_label='Dhuhr',next_time='11:50',remaining=727,phase='normal')
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=tmp), patch('time.monotonic',return_value=10.):
+            config=Path(tmp)/'.config/arch-prayer-board'
+            app=view.make_application(lambda:snap);app.register(None);app.activate()
+            def tick():
+                loop=GLib.MainLoop();GLib.timeout_add(650,lambda:(loop.quit(),False)[1]);loop.run()
+            def picture(win):
+                tick();g=win.get_window();return bytes(Gdk.pixbuf_get_from_window(g,0,0,g.get_width(),g.get_height()).get_pixels())
+            def inspect(win):
+                nodes=list(widgets(win));cards=[w for w in nodes if isinstance(w,Gtk.Stack) and w.get_child_by_name('quiz')]
+                self.assertEqual(len(cards),11)
+                self.assertTrue(all(w.get_visible_child_name()=='quiz' and not w.get_parent().get_style_context().has_class('second-hit') for w in cards))
+                self.assertEqual(next(w for w in nodes if isinstance(w,Gtk.ComboBoxText) and w.get_accessible().get_name()=='Seconds learning card').get_active(),0)
+                return nodes
+            win=app.get_active_window()
+            try:
+                nodes=inspect(win);fresh=picture(win)
+                for name in ('named-styles.json','stil-wueste.json','display-power.json','logo-launch.json','location.json','times-local.json'):
+                    (config/name).write_text('{}')
+                # Change the live UI, including a visible card and readout style.
+                next(w for w in nodes if isinstance(w,Gtk.ComboBoxText) and w.get_accessible().get_name()=='Seconds learning card').set_active(3)
+                next(w for w in nodes if isinstance(w,Gtk.Button) and w.get_label()=='Readout format').clicked()
+                dlg=next(w for w in Gtk.Window.list_toplevels() if w.get_title()=='Readout format')
+                next(w for w in widgets(dlg) if isinstance(w,Gtk.ComboBoxText) and w.get_accessible().get_name()=='Clock: Readout lettering').set_active_id('plain');dlg.response(Gtk.ResponseType.OK)
+                before={p.name:p.read_bytes() for p in config.iterdir() if p.is_file() and p.name!='spiegel.json'}
+                btn=next(w for w in nodes if isinstance(w,Gtk.Button) and w.get_label()=='Reset to default appearance')
+                gear=next(w for w in nodes if isinstance(w,Gtk.MenuButton) and w.get_accessible().get_name()=='Settings')
+                gear.set_active(True);tick()
+                # The light GTK theme's popover must not inherit the board's near-white text.
+                foreground=btn.get_child().get_style_context().get_color(Gtk.StateFlags.NORMAL)
+                self.assertLess(max(foreground.red,foreground.green,foreground.blue),0.6)
+                btn.clicked();dlg=next(w for w in Gtk.Window.list_toplevels() if w.get_title()=='Reset to default appearance');dlg.response(Gtk.ResponseType.CANCEL)
+                self.assertEqual(before,{p.name:p.read_bytes() for p in config.iterdir() if p.is_file() and p.name!='spiegel.json'})
+                self.assertNotEqual(fresh,picture(win))
+                btn.clicked();dlg=next(w for w in Gtk.Window.list_toplevels() if w.get_title()=='Reset to default appearance')
+                # Route real X11 input through the installed GDK event handler, not just a response signal.
+                import subprocess
+                tick();confirm=dlg.get_widget_for_response(Gtk.ResponseType.OK);x,y=confirm.translate_coordinates(dlg,0,0);_,wx,wy=dlg.get_window().get_origin();a=confirm.get_allocation()
+                subprocess.run(['xdotool','mousemove',str(wx+x+a.width//2),str(wy+y+a.height//2),'click','1'],check=True);tick()
+                win=app.get_active_window();inspect(win)
+                self.assertEqual(fresh,picture(win))
+                for name in ('named-styles.json','stil-wueste.json','display-power.json','logo-launch.json','location.json','times-local.json'):
+                    self.assertEqual((config/name).read_text(),'{}')
+                from board_appearance import defaults
+                for n,v in defaults().items():self.assertEqual(json.loads((config/n).read_text()),v)
+            finally:win.destroy()
+
+    @separate_application
     def test_quiet_render_and_wake(self):
         import time
         import view
@@ -82,6 +134,7 @@ class BoardLanguage(unittest.TestCase):
                     controls['Clock: Show seconds'].set_active(True)
                     controls['Countdown: Show seconds'].set_active(False)
                     controls['Clock: HH:MM separator'].set_active(False)
+                    controls['Clock: MM:SS separator'].set_active(True)
                     controls['Clock: Seconds size (%)'].set_value(50)
                     controls['Clock: Separator spacing (%)'].set_value(9)
                     next(w for w in widgets(dlg) if isinstance(w,Gtk.ComboBoxText) and w.get_accessible().get_name()=='Clock: Heading script').set_active_id('latin')
@@ -149,6 +202,8 @@ else:
         import ui_language as ui
         import view
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=tmp), patch.object(ui, 'LANGUAGE', 'de'):
+            # This is an upgrade of a 0.5.0 profile: its implicit headings survive.
+            config=Path(tmp)/'.config/arch-prayer-board';config.mkdir(parents=True);(config/'spiegel.json').write_text('[]')
             app = view.make_application(lambda: {'available': False, 'clock': '12:00:00', 'date': '2026-11-28'})
             app.register(None)
             app.activate()
@@ -158,6 +213,7 @@ else:
                 labels = [w.get_text() for w in children if isinstance(w, Gtk.Label)]
                 for expected in ['Standort', 'Verbleibend', 'Uhrzeit', 'الْوَقْت', 'Sa, 28. Nov 2026']:
                     self.assertIn(expected, labels)
+                self.assertIn('Standarddarstellung wiederherstellen',labels)
                 selector = next(w for w in children if isinstance(w, Gtk.ComboBoxText) and w.get_accessible().get_name() == 'Oberflächensprache')
                 self.assertEqual(selector.get_active_id(), 'de')
                 selector.set_active_id('en')

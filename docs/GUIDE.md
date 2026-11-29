@@ -6,8 +6,8 @@
 
 | On screen | What it tells you |
 |---|---|
-| **Left** | Time remaining until the next entry in the local timetable. |
-| **Time** | The clock in the selected city’s time zone, not necessarily your computer’s time zone. |
+| **Left / al-mutabaqqī** | Time remaining until the next entry in the local timetable. |
+| **Time / al-waqt** | The clock in the selected city’s time zone, not necessarily your computer’s time zone. |
 | **Prayer times** | Seven daily entries, from Imsak to Ischa, including sunrise (Schurūq). The next entry is distinguished from the others. |
 | **Learning cards** | Arabic-Indic numerals. Reveal a card to see the pronunciation and western numeral. |
 | **Dates** | Civil and Hijri dates; the calendar also marks the White Days. |
@@ -25,7 +25,7 @@ For a one-day exception, use **Settings → Display and schedule → Edit today�
 - Click a prayer name to switch between Arabic script and transliteration. Click its time to switch numerals. A digit can be western or Arabic-Indic independently of the tiny characters that fill its outline.
 - For a clear timetable and a decorative logo, choose **Plain text everywhere** under **Board lettering**, then **Apply board lettering**. To texture only numbers, choose **Digit fill on numbers only**. Neither changes the logo.
 - Right-click a name, time, countdown or card to edit that item. The **next prayer** colour follows the next row; it is not a palette change for every row. Use the colour square or wheel to preview a shade. The screen eyedropper requires the optional `xcolor` executable.
-- Under **Learning cards**, set **Seconds learning card** to **Off**, **Highlight**, **Reveal answer**, or **Highlight and reveal**. It follows the last digit of the countdown seconds. **Keep card digit still** changes the reveal motion, not the answer.
+- Under **Learning cards**, set **Seconds learning card** to **Off** (new-profile default), **Highlight**, **Reveal answer**, or **Highlight and reveal**. When enabled it follows the last digit of the countdown seconds. When off, all cards start closed and none is highlighted; click any card to reveal it manually. **Keep card digit still** changes the reveal motion, not the answer.
 
 ### Readout format
 
@@ -33,11 +33,11 @@ Open **Settings → Board and language → Readout format**. Each column (Clock 
 
 | Control | Effect and undo |
 |---|---|
-| **Heading script** | Interface + Arabic (default), interface only, Arabic, transliteration, both Arabic and transliteration, or no heading. This does not change the UI language or the numeral system. |
+| **Heading script** | Interface + Arabic, interface only, Arabic, transliteration (new clock default), both Arabic and transliteration (new countdown default), or no heading. The public headings are static, unlike the personal dynamic hour/prayer headings. This does not change the UI language or the numeral system. |
 | **Show seconds** | Toggle clock or countdown seconds. Defaults: clock off, countdown on. Learning cards still follow the actual countdown. Quiet rendering hides seconds until the board is active again. |
 | **HH:MM separator**, **MM:SS separator** | Hide each colon separately without dropping its digit group; switch it back on to restore. |
 | **Seconds size (%)**, **Separator spacing (%)** | Set the seconds glyph size from 25–125% and add spacing around separators from 0–15% of the font size. Restore 100% and 0 for the standard layout. |
-| **Readout lettering** | Use style (default), plain text or mixed digit fill. An explicit choice overrides the readout's style lettering, not its color. Choose Use style to restore per-element lettering. |
+| **Readout lettering** | Use style, plain text (new countdown default) or mixed digit fill (new clock default). An explicit choice overrides the readout's style lettering, not its color. Choose Use style to restore per-element lettering. |
 
 Apply saves these settings to `readouts.json`; Cancel leaves them unchanged. The wallpaper reads the same preferences; named artwork styles do not replace them. Click the clock or countdown to switch the numeral display independently.
 
@@ -60,7 +60,9 @@ Start with **16 columns and a trail length of 14**. Turn on **Settings → Artwo
 
 ## Save a look and recover it
 
-Go to **Settings → Artwork and styles → Colors and Desert Style**. Type a new name and choose **Save named style** before experimenting. To return, select it and choose **Load named style**. A style captures the palette, logo, effects and display choices. It does **not** back up the city, launcher action or Linux desktop theme. The screenshot is a personal setup, not a bundled preset.
+Go to **Settings → Artwork and styles → Colors and Desert Style**. Type a new name and choose **Save named style** before experimenting. To return, select it and choose **Load named style**. A style captures the palette, logo, effects and display choices. It does **not** back up the city, launcher action or Linux desktop theme.
+
+**Settings (⚙) → Reset to default appearance** restores the built-in v0.5.1 visual style after confirmation, including the warm next-prayer color (`#e8c194`), white digit-textured clock, gold countdown, artwork, rain, layout and closed learning cards. Cancel leaves settings alone. Named styles, saved rain presets, location, local timetable overrides, downloaded times, launcher action, language, compact bar and power/CPU policies remain unchanged. Upgrading does not automatically reset a previously used board. The demonstration includes private integrations and dynamic headings not in the public version. Artwork coordinates are in the existing pixel-based editor (reference display 1920×1080); adjust the logo size or position for a different screen if needed.
 
 ## Compatibility and troubleshooting
 
@@ -71,7 +73,7 @@ Go to **Settings → Artwork and styles → Colors and Desert Style**. Type a ne
 | Lowering FPS makes the animation less smooth | Expected: fewer frames are drawn. To change how fast the wave crosses the logo, use **Wave speed**, not FPS. |
 | No Polybar buttons or Hermes after install | Those are integrations on the photographed desktop, not dependencies or things the installer sets up. |
 
-**Compatibility evidence:** earlier versions were exercised on Arch Linux/X11 with live timetable refresh. The 0.5.0 tests use synthetic data in an isolated Debian GTK environment. See [platform support](PLATFORMS.md) for window behavior and fallbacks; other compositor and distribution combinations are not guaranteed. The user installer does not configure screen brightness, locking, reminders or login startup.
+**Compatibility evidence:** earlier versions were exercised on Arch Linux/X11 with live timetable refresh. The 0.5.1 appearance tests use synthetic data in an isolated Debian 12 GTK/X11 environment; fresh and reset rendering are compared at 1920×1080. See [platform support](PLATFORMS.md) for window behavior and fallbacks; other compositor and distribution combinations are not guaranteed. The user installer does not configure screen brightness, locking, reminders or login startup.
 
 ## Where things live
 
@@ -80,6 +82,7 @@ Go to **Settings → Artwork and styles → Colors and Desert Style**. Type a ne
 | `app/data.py` | Fetches and validates timetables, resolves time zones, handles local date overrides and calculates the next entry. |
 | `app/view.py` | GTK board and wallpaper, Cairo drawing, numeral cards, appearance editors and presets. |
 | `app/board_readout.py` | Validated readout settings and shaped digit runs. |
+| `app/board_appearance.py` | Portable default appearance, legacy fallback and scoped reset. |
 | `app/city-picker.py`, `app/city-list.json` | Country/city selection and the catalogue of Fazilet locations. |
 | `install.sh`, `arch-prayer-board` | Per-user installation and launcher. `--location` opens only the city picker; `--refresh` fetches fresh times. |
 | `~/.config/arch-prayer-board/` | Your settings. Back up this directory for a fuller settings backup than a named style. |

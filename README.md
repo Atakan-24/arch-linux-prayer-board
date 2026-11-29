@@ -20,20 +20,26 @@ This is the author’s actual customised Arch desktop; the walkthrough page dist
 
 ## Install on Linux
 
-Download `arch-prayer-board-0.5.0.tar.gz` and `SHA256SUMS` from the release into the same directory. This is a per-user **source package**, not a standalone binary. It needs system Python 3.10+, GTK 3, PyGObject with Cairo integration, Pycairo, curl, Node.js with ICU and timezone data. An Arabic font such as Amiri is recommended. On Arch, the core packages are `python`, `gtk3`, `python-gobject`, `python-cairo`, `curl`, `nodejs` and `tzdata`. Use your distribution’s equivalents on other systems. The ordinary board does not require bspwm or Polybar. See [platform support](docs/PLATFORMS.md) for the extra conditions that apply to wallpaper and dock modes.
+Download `arch-prayer-board-0.5.1.tar.gz` and `SHA256SUMS` from the release into the same directory. This is a per-user **source package**, not a standalone binary. It needs system Python 3.10+, GTK 3, PyGObject with Cairo integration, Pycairo, curl, Node.js with ICU and timezone data. An Arabic font such as Amiri is recommended. On Arch, the core packages are `python`, `gtk3`, `python-gobject`, `python-cairo`, `curl`, `nodejs` and `tzdata`. Use your distribution’s equivalents on other systems. The ordinary board does not require bspwm or Polybar. See [platform support](docs/PLATFORMS.md) for the extra conditions that apply to wallpaper and dock modes.
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf arch-prayer-board-0.5.0.tar.gz
-cd arch-prayer-board-0.5.0
+tar -xzf arch-prayer-board-0.5.1.tar.gz
+cd arch-prayer-board-0.5.1
 sh install.sh
 ```
 
 Run the installer as your desktop user, without sudo. Open **Arch Prayer Board** in your applications menu or run `~/.local/bin/arch-prayer-board`. The first launch needs internet access to fetch verified times. Later launches can use the cached timetable while it covers the current date. If the board shows no times, run `~/.local/bin/arch-prayer-board --refresh` to retry.
 
-## New in 0.5.0
+## New in 0.5.1
 
-- **Settings → Board and language → Readout format**: choose the clock and countdown heading scripts, lettering, seconds, separator visibility, spacing and seconds size independently. The default look stays familiar.
+- Fresh profiles start with warm gold, a white mixed-digit clock, a plain gold countdown, a bright mixed-digit Arch logo and Arabic-Indic rain. All learning cards are initially closed and unhighlighted; enable automatic tracking under **Settings → Learning cards → Seconds learning card**.
+- **Settings (⚙) → Reset to default appearance** restores that portable look after confirmation. It keeps saved styles and rain presets, location, cached and edited times, launch actions, interface language, compact bar settings and power/CPU policy. Existing board profiles keep their previous appearance until you choose to reset.
+- The private walkthrough uses additional dynamic headings and per-element overrides that are not imported; the public defaults use the available static transliteration headings instead.
+
+## Also available
+
+- **Settings → Board and language → Readout format**: choose the clock and countdown heading scripts, lettering, seconds, separator visibility, spacing and seconds size independently.
 - Run `~/.local/bin/arch-prayer-board --bar`, click the box, then **Bar settings**. Preview colors, text size, the optional city clock and countdown layout before applying. Put the countdown below (default), above, or hide it. See [bar and panel setup](docs/PLATFORMS.md).
 - To upgrade, remove only the three installed program paths in [Uninstall](#uninstall) first; keep your configuration and cache. The installer refuses to replace existing files.
 

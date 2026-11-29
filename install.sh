@@ -8,7 +8,7 @@ sha256sum -c MANIFEST.sha256
 for dep in curl node; do test -x "/usr/bin/$dep" || { echo "Missing: $dep"; exit 1; }; done
 dest="$HOME/.local/share/arch-prayer-board"; bin="$HOME/.local/bin/arch-prayer-board"; entry="$HOME/.local/share/applications/arch-prayer-board.desktop"
 for item in "$dest" "$bin" "$entry"; do if [ -e "$item" ] || [ -L "$item" ]; then echo "Already exists: $item (nothing replaced)"; exit 1; fi; done
-mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"; mkdir "$dest"; cp app/view.py app/data.py app/city-picker.py app/ui_language.py app/board_platform.py app/prayer_bar.py app/board_controls.py app/board_readout.py app/city-list.json "$dest/"; cp arch-prayer-board "$bin"; chmod 755 "$bin"
+mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"; mkdir "$dest"; cp app/view.py app/data.py app/city-picker.py app/ui_language.py app/board_platform.py app/prayer_bar.py app/board_appearance.py app/board_controls.py app/board_readout.py app/city-list.json "$dest/"; cp arch-prayer-board "$bin"; chmod 755 "$bin"
 /usr/bin/python3 - "$bin" "$entry" <<'PY'
 import sys,pathlib
 path=sys.argv[1].replace('\\','\\\\').replace('"','\\"').replace('$','\\$').replace('`','\\`').replace('%','%%')

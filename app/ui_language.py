@@ -268,6 +268,8 @@ Cancel|Abbrechen
 Use calendar times|Kalenderzeiten verwenden
 Save for this date|Für diesen Tag speichern
 Restore display defaults|Anzeige zurücksetzen
+Reset to default appearance|Standarddarstellung wiederherstellen
+Restore the board colors, artwork, lettering, layout and learning cards? Saved styles, location, prayer times, cache, launch actions and display power settings will be kept.|Farben, Grafik, Schrift, Anordnung und Lernkarten der Tafel zurücksetzen? Gespeicherte Stile, Standort, Gebetszeiten, Cache, Startaktionen und Energieeinstellungen bleiben erhalten.
 Islamic calendar|Islamischer Kalender
 Calendar unavailable|Kalender nicht verfügbar
 Umm al-Qura estimate · local dates in Cairo may differ|Schätzung nach Umm al-Qura · örtliche Daten in Kairo können abweichen

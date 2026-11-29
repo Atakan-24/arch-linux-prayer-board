@@ -1,4 +1,4 @@
-"""Build 0.5.0 from a reviewed public allowlist. Usage: python3 tools/build_release.py OUTDIR"""
+"""Build 0.5.1 from a reviewed public allowlist. Usage: python3 tools/build_release.py OUTDIR"""
 import gzip
 import hashlib
 import io
@@ -7,12 +7,12 @@ import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = 'arch-prayer-board-0.5.0'
+NAME = 'arch-prayer-board-0.5.1'
 FILES = '''README.md README.de.md install.sh arch-prayer-board
-app/board_controls.py app/board_readout.py app/board_platform.py app/city-list.json app/city-picker.py app/data.py app/prayer_bar.py app/ui_language.py app/view.py
+app/board_appearance.py app/board_controls.py app/board_readout.py app/board_platform.py app/city-list.json app/city-picker.py app/data.py app/prayer_bar.py app/ui_language.py app/view.py
 docs/GALLERY.md docs/GUIDE.md docs/GUIDE.de.md docs/PLATFORMS.md
 images/board.png images/location.png images/gallery/closed-cards.png images/gallery/dense-rain-wave.png images/gallery/desktop-two-apps.png images/gallery/editor.png
-tests/smoke_bar.py tests/smoke_wall.py tests/test_power.py tests/test_bar.py tests/test_board_controls.py tests/test_readout.py tests/test_ui_language.py tests/test_ui_language_gtk.py tools/build_release.py'''.split()
+tests/smoke_bar.py tests/smoke_wall.py tests/test_appearance.py tests/test_power.py tests/test_bar.py tests/test_board_controls.py tests/test_readout.py tests/test_ui_language.py tests/test_ui_language_gtk.py tools/build_release.py'''.split()
 
 
 def checksum(data):

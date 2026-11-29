@@ -14,6 +14,7 @@ from datetime import timedelta
 import logging
 import re
 import sys
+import board_appearance as appearance
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 def live_color_button(Gtk,Gdk):
@@ -199,6 +200,7 @@ CSS = """
 .kairo button.second-hit {background-image:none;background-color:#503713;box-shadow:inset 0 0 0 3px #ffc83d;}
 window.kairo, .kairo { background-color: #000; background-image: none; }
 .kairo label { color: #f4f1e9; font-family: 'DejaVu Sans', sans-serif; }
+.kairo popover label { color: @theme_fg_color; }
 .kairo .title { font-size: 43px; font-weight: bold; }
 .kairo .ornament, .kairo .sub { color: #d3b780; font-size: 27px; }
 .kairo .head { color: #cbb788; font-size: 30px; font-weight: bold; }
@@ -261,7 +263,7 @@ def make_application(source,wall=False):
         disp=win.get_display(); mon=disp.get_primary_monitor() or disp.get_monitor(0); geo=mon.get_geometry(); scale=min(geo.width/1920,geo.height/1080)*(.82 if wall else .87)
         def px(n):return max(1,round(n*scale))
         css=Gtk.CssProvider();css.load_from_data(re.sub(r'\d+(?=px)',lambda m:str(px(int(m[0]))),CSS).encode()); screen=win.get_screen(); Gtk.StyleContext.add_provider_for_screen(screen,css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        directory=Path.home()/'.config/arch-prayer-board';palpath=directory/'farben.json';preset=directory/'stil-wueste.json';sand={'Background':'#000000','Prayer times':'#d1ac8a','Prayer names':'#d8b697','Next prayer time':'#e8c194','Local time':'#dbb796','Time left':'#f1cf98','Header':'#d5b596','Hijri date':'#ebc39b','Headings':'#dabb9e','Number cards':'#deb58c','Dividers':'#594533','Sun icon':'#eeb874'};palette=sand.copy();pcss=Gtk.CssProvider();Gtk.StyleContext.add_provider_for_screen(screen,pcss,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+1)
+        directory=Path.home()/'.config/arch-prayer-board';profile=appearance.defaults(appearance.profile(directory));palpath=directory/'farben.json';preset=directory/'stil-wueste.json';sand=profile['farben.json'];palette=sand.copy();pcss=Gtk.CssProvider();Gtk.StyleContext.add_provider_for_screen(screen,pcss,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+1)
         def rgbhex(v):return tuple(int(v[i:i+2],16)/255 for i in (1,3,5))
         def palcss():
             selectors={'Prayer names':'.pname,.arabname','Next prayer time':'.on .arabname,.on .pname','Time left':'.remaining label','Header':'.cal,.title,.eventbtn label,.gear label,.close-view label','Hijri date':'.hijri','Headings':'.time-title,.time-title-ar','Number cards':'.legend-word,.legend-head,.quiz-big,.quiz-small,.quiz-answer'};text='window.kairo {background-color:'+palette['Background']+';}';text+=''.join(','.join('.kairo '+s for s in sel.split(','))+' {color:'+palette[k]+';}' for k,sel in selectors.items());text+='.kairo .line {background-color:'+palette['Dividers']+';} .kairo .slot {border-color:'+palette['Dividers']+';}';pcss.load_from_data(text.encode());win.queue_draw()
@@ -277,7 +279,7 @@ def make_application(source,wall=False):
         import board_controls as controls
         import board_readout as readout
         readout_path=directory/'readouts.json'
-        readprefs=readout.read(readout_path)
+        readprefs=readout.read(readout_path,profile['readouts.json'])
         import cairo,time
         power_path = directory / 'display-power.json'
         power, render_idle = {}, [False, False]
@@ -298,7 +300,7 @@ def make_application(source,wall=False):
         win.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.SCROLL_MASK)
         for signal in ('motion-notify-event','key-press-event','button-press-event','scroll-event','focus-in-event'):
             win.connect(signal, activity)
-        fxpath=Path.home()/'.config/arch-prayer-board/kunst.json';groups_fx=['Local time','Time left','Prayer times','Prayer names','Header','Headings','Number cards'];basefx=[0,100,8,100,0,0,'#ffe3a3'];fx={'bewegung':0,'tempo':3,'regen':[3,64,5,18,36,50,50,82,1,'#ffe3a3',20],'eigenfarbe':{},'bereiche':{g:basefx.copy() for g in groups_fx}};tiles={};targets=[]
+        fxpath=directory/'kunst.json';groups_fx=list(appearance.GROUPS);fx=profile['kunst.json'];tiles={};targets=[]
         def readfx():
             try:
                 v=json.loads(fxpath.read_text());assert 0<=v['bewegung']<=8 and 1<=v['tempo']<=10 and all(len(v['bereiche'][k])==7 for k in groups_fx);fx.update(v);fx['regen']=list(fx['regen'][:11])+([10] if len(fx['regen'])==10 else [])
@@ -390,7 +392,7 @@ def make_application(source,wall=False):
         date_label=lbl('cal');header.pack_start(date_label,False,False,0);eventbtn=style(Gtk.MenuButton(),'eventbtn');header.pack_start(eventbtn,False,False,0);eventbtn.set_halign(Gtk.Align.START);header.pack_start(box(),True,True,0);hijri=lbl('hijri');header.pack_start(hijri,False,False,0)
         close=style(Gtk.Button(label=tr('×')),'close-view');close.set_tooltip_text(tr('Close'));close.get_accessible().set_name(tr('Close'));close.set_valign(Gtk.Align.CENTER);close.connect('clicked',lambda *_:win.close());header.pack_end(close,False,False,0);root.pack_start(line(),False,False,0)
         gear=style(Gtk.MenuButton(label=tr('⚙')),'gear');gear.get_accessible().set_name(tr('Settings'));gear.set_tooltip_text(tr('Display settings'));header.pack_end(gear,False,False,0);pop=Gtk.Popover.new(gear);gear.set_popover(pop);panel=box(True,10);pad(panel,18,16);pop.add(panel)
-        path=Path.home()/'.config/arch-prayer-board/anzeige.json';defaults=[0,4,0];opts=defaults.copy();combos=[];groups=[('Prayer time numerals',['Manual · click each time','Next in Arabic-Indic · others Western','Next in Western · others Arabic-Indic']),('Prayer names and layout',['Both · standard order','Both · reverse order','Arabic only · larger','Latin script only · larger','Time on the right · click name for Arabic or transliteration']),('Countdown display',['Both · standard order','Both · reverse order','Arabic only · larger','Western numerals only · larger'])]
+        path=directory/'anzeige.json';defaults=profile['anzeige.json'];opts=defaults.copy();combos=[];groups=[('Prayer time numerals',['Manual · click each time','Next in Arabic-Indic · others Western','Next in Western · others Arabic-Indic']),('Prayer names and layout',['Both · standard order','Both · reverse order','Arabic only · larger','Latin script only · larger','Time on the right · click name for Arabic or transliteration']),('Countdown display',['Both · standard order','Both · reverse order','Arabic only · larger','Western numerals only · larger'])]
         try:
             saved=json.loads(path.read_text());assert len(saved)==3 and all(type(x) is int and 0<=x<len(g[1]) for x,g in zip(saved,groups));opts[:]=saved
         except (OSError,ValueError,TypeError,AssertionError):pass
@@ -405,7 +407,7 @@ def make_application(source,wall=False):
             c.set_active(opts[i]);c.connect('changed',choose,i);parent.pack_start(c,False,False,0);combos.append(c)
         import cairo
         from gi.repository import GdkPixbuf
-        artpath=path.with_name('arch-art.json');art=[3,1030,520,850,32,0,4800,'#ffe3a3'];defaults_art=art.copy();cache={};stamp=[None]
+        artpath=path.with_name('arch-art.json');art=profile['arch-art.json'];defaults_art=art.copy();cache={};stamp=[None]
         def loadart():
             try:
                 d=json.loads(artpath.read_text())
@@ -603,6 +605,7 @@ def make_application(source,wall=False):
                 elif key=='Digit rain':fx['regen'][9]=v;rw[9].set_rgba(c);writefx()
                 else:
                     palette[key]=v;store(palpath,palette);palcss()
+                    if key=='Next prayer time':fx['next_color']=v;writefx()
                     if key in groups_fx:fx['bereiche'][key][6]=v;writefx();refreshfx()
                 win.queue_draw()
             for i,(key,v) in enumerate([*palette.items(),('Arch logo',art[7]),('Digit rain',fx['regen'][9])]):
@@ -663,7 +666,23 @@ def make_application(source,wall=False):
                 except (ValueError,OSError) as err:msg.set_text(str(err))
             dlg.connect('response',respond);dlg.show_all()
         edit.connect('clicked',edittimes)
-        reset=Gtk.Button(label=tr('Restore display defaults'));panel.pack_start(reset,False,False,0);reset.connect('clicked',lambda *_:[c.set_active(0) for c in combos]);panel.show_all()
+        reset=Gtk.Button(label=tr('Reset to default appearance'))
+        def reset_appearance(*_):
+            pop.popdown();dlg=Gtk.MessageDialog(transient_for=win,modal=True,message_type=Gtk.MessageType.QUESTION,text=tr('Reset to default appearance'))
+            dlg.set_title(tr('Reset to default appearance'));dlg.format_secondary_text(tr('Restore the board colors, artwork, lettering, layout and learning cards? Saved styles, location, prayer times, cache, launch actions and display power settings will be kept.'))
+            dlg.add_buttons(tr('Cancel'),Gtk.ResponseType.CANCEL,tr('Reset to default appearance'),Gtk.ResponseType.OK);dlg.set_default_response(Gtk.ResponseType.CANCEL)
+            def finish(_,response):
+                if response!=Gtk.ResponseType.OK:dlg.destroy();return
+                appearance.reset(directory);dlg.destroy();app.hold()
+                # Activation installs a new GDK event handler; never replace the active
+                # handler while dispatching the dialog's actual mouse/keyboard event.
+                def reopen():
+                    try:win.destroy();app.activate()
+                    finally:app.release()
+                    return False
+                GLib.idle_add(reopen)
+            dlg.connect('response',finish);dlg.show_all()
+        reset.connect('clicked',reset_appearance)
         ep=Gtk.Popover.new(eventbtn);eventbtn.set_popover(ep);elist=box(True,6);pad(elist,14,12);scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC);scroll.set_min_content_height(px(515));scroll.set_min_content_width(px(540));scroll.add(elist);ep.add(scroll);scroll.show_all();lastdate=[None];eventbtn.get_accessible().set_name(tr('Islamic calendar'))
         def eventrow(n,when,ds):
             import html
@@ -793,7 +812,7 @@ def make_application(source,wall=False):
         def update():
             if wall:
                 power.clear(); power.update(read_power())
-                fresh=readout.read(readout_path)
+                fresh=readout.read(readout_path,profile['readouts.json'])
                 if fresh!=readprefs:readprefs.update(fresh);win.queue_draw()
             new = controls.idle_state(power, time.monotonic()-last_input[0])
             transition = tuple(render_idle) != new
@@ -824,7 +843,7 @@ def make_application(source,wall=False):
             for name,children in heads.items():
                 for child,text in zip(children,readout.heading(name,readprefs[name]['heading'],tr('Left' if name=='left' else 'Time'))):put(child,text);child.set_visible(bool(text))
             calendar(snap.get('date'));put(clock,clock_value);put(clock_ar,clock_value.translate(EASTERN));put(count,countdown);put(count_ar,countdown.translate(EASTERN));put(date_label,sysnum(short_date(snap['date']) if snap.get('date') else tr(page.date)));put(hijri,sysnum(snap.get('hijri','')))
-            put(citylabel,tr('Location'));sec=controls.card_index(snap['remaining'] if isinstance(snap.get('remaining'),int) else int(snap.get('clock','00:00:00')[-2:]),fx.get('card_boundary','zero'));card_second[0]=sec;action=0 if render_idle[0] else fx.get('second_card',1)
+            put(citylabel,tr('Location'));sec=controls.card_index(snap['remaining'] if isinstance(snap.get('remaining'),int) else int(snap.get('clock','00:00:00')[-2:]),fx.get('card_boundary','zero'));action=0 if render_idle[0] else fx.get('second_card',1);card_second[0]=sec if action else -1
             if not render_idle[0]:strip.queue_draw()
             for j,c in enumerate(cardst):
                 c.set_margin_top(0);c.set_margin_bottom(0)
@@ -1019,6 +1038,7 @@ def make_application(source,wall=False):
             if item in (scombo,below,texture,boundary_label,boundary_setting) or label in (tr('Seconds learning card'),tr('Seconds card lettering')):group='Learning cards'
             if item in (edit,powerbtn) or label.startswith('Monitor schedule'):group='Display and schedule'
             item.reparent(groups_ui[group])
+        panel.pack_start(reset,False,False,0)
         hint=Gtk.Label(label=tr('Right-click the background for rain, or an item for its appearance.'));hint.set_line_wrap(True);panel.pack_end(hint,False,False,2);panel.show_all()
         win.show_all()
         if wall:
@@ -1026,7 +1046,7 @@ def make_application(source,wall=False):
             if mode=='x11':win.get_window().lower()
             win.get_window().set_pass_through(True)
         apply();update();timer=GLib.timeout_add_seconds(1,update)
-        def cleanup(*_):frametimer[0] and GLib.source_remove(frametimer[0]);GLib.source_remove(timer);Gtk.StyleContext.remove_provider_for_screen(screen,css)
+        def cleanup(*_):frametimer[0] and GLib.source_remove(frametimer[0]);GLib.source_remove(timer);Gtk.StyleContext.remove_provider_for_screen(screen,css);Gtk.StyleContext.remove_provider_for_screen(screen,pcss)
         win.connect('destroy',cleanup)
         if not wall:win.present()
     app=Gtk.Application(application_id=('io.github.archprayerboard.Hintergrund' if wall else 'io.github.archprayerboard.Gebetszeiten'));app.connect('activate',activate);return app
