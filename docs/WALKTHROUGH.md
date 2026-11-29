@@ -1,8 +1,8 @@
 # Live desktop walkthrough
 
-[Deutsch](WALKTHROUGH.de.md) · [Download the full video (MP4, 3:34)](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/v0.5.0/Arch-Prayer-Board-Live-Walkthrough.mp4)
+[Watch online with chapter navigation](https://atakan-24.github.io/arch-linux-prayer-board/) · [Deutsch](WALKTHROUGH.de.md) · [Download the full video (MP4, 3:34)](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/v0.5.0/Arch-Prayer-Board-Live-Walkthrough.mp4)
 
-![Live color preview in the Arch logo editor](../images/live-walkthrough/preview.gif)
+![Highlights from the live desktop walkthrough](../images/live-walkthrough/preview.gif)
 
 Recorded on the actual Arch Linux / bspwm / X11 desktop on November 29, 2026. The screen capture shows real pointer interactions, not an isolated session or an animation of screenshots. It is a silent, edited 1080p/24 FPS video with 14 chapters. The original desktop preferences were restored after recording.
 

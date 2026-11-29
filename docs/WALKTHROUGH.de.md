@@ -1,8 +1,8 @@
 # Live-Vorführung
 
-[Englisch und alle 29 Screenshots](WALKTHROUGH.md) · [Video herunterladen (MP4, 3:34)](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/v0.5.0/Arch-Prayer-Board-Live-Walkthrough.mp4)
+[Video direkt ansehen](https://atakan-24.github.io/arch-linux-prayer-board/) · [Englisch und alle 29 Screenshots](WALKTHROUGH.md) · [Video herunterladen (MP4, 3:34)](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/v0.5.0/Arch-Prayer-Board-Live-Walkthrough.mp4)
 
-![Live-Farbvorschau im Logoeditor](../images/live-walkthrough/preview.gif)
+![Highlights der Live-Vorführung](../images/live-walkthrough/preview.gif)
 
 Die Aufnahme entstand am 29. November 2026 auf dem echten Arch-Linux-Desktop mit bspwm und X11. Sie zeigt reale Mausklicks und das Ziehen von Reglern. Das stumme Video enthält 14 Kapitel, ist 1920 × 1080 Pixel groß und läuft mit 24 Bildern pro Sekunde. Nach der Aufnahme wurden die persönlichen Einstellungen wiederhergestellt.
 
