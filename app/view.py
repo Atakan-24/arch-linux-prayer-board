@@ -275,6 +275,9 @@ def make_application(source,wall=False):
         readpal();palcss()
         def box(vertical=False,gap=0,equal=False):return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,spacing=px(gap) if gap else 0,homogeneous=equal)
         import board_controls as controls
+        import board_readout as readout
+        readout_path=directory/'readouts.json'
+        readprefs=readout.read(readout_path)
         import cairo,time
         power_path = directory / 'display-power.json'
         power, render_idle = {}, [False, False]
@@ -310,6 +313,8 @@ def make_application(source,wall=False):
         def custom(key):return previews.get(key) or fx.get('elements',{}).get(key)
         def ink(cr,lay,g,key=None):
             mode,opacity,step,zoom,dx,dy,color=custom(key) or fx['bereiche'][g]
+            if g in ('Local time','Time left'):
+                mode={'plain':0,'micro':3}.get(readprefs['clock' if g=='Local time' else 'left']['fill'],mode)
             mode=next_prayer_fill(mode,fx.get('next_fill',{}).get(key),key in activekeys)
             mode=seconds_card_fill(key,card_second[0],fx.get('card_texture',0),mode)
             auto=g in ('Time left','Local time','Prayer times') and fx.get('left_auto',{}).get(key,False)
@@ -685,17 +690,30 @@ def make_application(source,wall=False):
                 self.layout_=self.create_pango_layout('');self.layout_.set_auto_dir(False);fd=Pango.FontDescription.from_string('Amiri Bold' if eastern else 'DejaVu Sans Condensed Bold');fd.set_absolute_size(120*Pango.SCALE);self.layout_.set_font_description(fd)
                 refs=[]
                 for example in ('88:88:88','01:23:45','67:89:10','10:10:10'):
-                    if not countdown:example=example[:5]
                     self.layout_.set_text(example.translate(EASTERN) if eastern else example,-1);refs.append(self.layout_.get_pixel_extents()[0])
+                    if not countdown:self.layout_.set_text((example[:5]).translate(EASTERN) if eastern else example[:5],-1);refs.append(self.layout_.get_pixel_extents()[0])
                 self.ref_y=min(a.y for a in refs);self.ref_h=max(a.y+a.height for a in refs)-self.ref_y;self.ref_w=max(a.width for a in refs);self.connect('draw',self.paint)
+                self.short_w=max(a.width for a in refs[1::2]) if not countdown else self.ref_w
             def get_text(self):return self.value
             def set_text(self,v):
                 self.value=v;self.get_accessible().set_name(tr(v));self.queue_draw()
             def paint(self,w,cr):
                 if not self.value:return False
-                self.layout_.set_text(self.value,-1);ink,_=self.layout_.get_pixel_extents();W=w.get_allocated_width();H=w.get_allocated_height();target_h=min(H-px(8),px((228 if getattr(self,'single',False) else 133) if self.countdown else 118));target_w=min(W-px(10),px(710 if self.countdown else 665));sx=target_w/max(1,self.ref_w,ink.width);sy=target_h/max(1,self.ref_h)
+                self.layout_.set_text(self.value,-1);ink,_=self.layout_.get_pixel_extents();W=w.get_allocated_width();H=w.get_allocated_height();target_h=min(H-px(8),px((228 if getattr(self,'single',False) else 133) if self.countdown else 118));target_w=min(W-px(10),px(710 if self.countdown else 665));prefs=readprefs['left' if self.countdown else 'clock'];ref_w=self.short_w if not self.countdown and not prefs['seconds'] else self.ref_w;sx=target_w/max(1,ref_w,ink.width);sy=target_h/max(1,self.ref_h)
+                if W<=px(12) or H<=px(8):return False
+                if prefs['gap'] or not prefs['hm'] or not prefs['ms'] or prefs['scale']!=100:
+                    signature=(self.value,tuple(prefs.items()))
+                    if getattr(self,'run_signature',None)!=signature:
+                        self.runs,self.run_width=readout.runs(self.layout_,self.value,prefs);self.run_signature=signature
+                    extents=[(lay.get_pixel_extents()[0],y) for lay,x,y in self.runs];top=min([self.ref_y]+[r.y+y for r,y in extents]);bottom=max([self.ref_y+self.ref_h]+[r.y+r.height+y for r,y in extents]);height=bottom-top
+                    sx=target_w/max(1,ref_w,self.run_width);sy=target_h/max(1,height)
+                    if not self.countdown:sx=sy=min(sx,sy)
+                    cr.set_source_rgb(*rgbhex(palette['Time left' if self.countdown else 'Local time']));cr.translate((W-self.run_width*sx)/2,(H-height*sy)/2);cr.scale(sx,sy)
+                    for lay,x,y in self.runs:
+                        cr.save();cr.move_to(x,y-top);inkdraw(cr,lay,'Time left' if self.countdown else 'Local time',parts[self][0]);cr.restore()
+                    return False
                 if not self.countdown:
-                    sx=sy=min((W-px(12))/max(1,self.ref_w,ink.width),(H-px(8))/max(1,self.ref_h,ink.height));target_w=ink.width*sx;target_h=self.ref_h*sy
+                    sx=sy=min((W-px(12))/max(1,ref_w,ink.width),(H-px(8))/max(1,self.ref_h));target_w=ink.width*sx;target_h=self.ref_h*sy
                 cr.set_source_rgb(*rgbhex(palette['Time left' if self.countdown else 'Local time']));cr.translate((W-target_w)/2,(H-target_h)/2);cr.scale(sx,sy);cr.move_to(-ink.x,-self.ref_y);inkdraw(cr,self.layout_,'Time left' if self.countdown else 'Local time',parts[self][0]);return False
         def switch(child,key,fn):
             btn=style(Gtk.Button(),'switch');btn.set_relief(Gtk.ReliefStyle.NONE);btn.get_accessible().set_name(tr(key));btn.set_tooltip_text(tr('Switch numerals: 123 ↔ ١٢٣'));btn.add(child);btn.connect('clicked',fn);return btn
@@ -707,8 +725,9 @@ def make_application(source,wall=False):
                 st=Gtk.Stack();st.add_named(a,'normal');st.add_named(b,'arabisch');st.set_visible_child_name('normal');parent.pack_start(switch(st,'Clock: switch numerals',lambda _:st.set_visible_child_name('arabisch' if st.get_visible_child_name()=='normal' else 'normal')),False,False,0)
             return a,b
         left.set_valign(Gtk.Align.CENTER)
+        heads={}
         def group_title(en,ar):
-            heading=box(gap=16);style(heading,'remaining' if en=='Left' else 'current');heading.set_halign(Gtk.Align.CENTER);left.pack_start(heading,False,False,0);heading.pack_start(lbl('time-title',en),False,False,0);heading.pack_start(lbl('time-title-ar',ar),False,False,0)
+            heading=box(gap=16);style(heading,'remaining' if en=='Left' else 'current');heading.set_halign(Gtk.Align.CENTER);left.pack_start(heading,False,False,0);heads['left' if en=='Left' else 'clock']=(lbl('time-title',en),lbl('time-title-ar',ar));[heading.pack_start(child,False,False,0) for child in heads['left' if en=='Left' else 'clock']]
         group_title('Left','الْمُتَبَقِّي');count,count_ar=pair(left,True);spacer(left,10);left.pack_start(line(),False,False,0);spacer(left,6);group_title('Time','الْوَقْت');clock,clock_ar=pair(left,False)
         stack=Gtk.Stack();stack.set_homogeneous(False);right.pack_start(stack,True,True,0);rows=box(True,0,equal=True);stack.add_named(rows,'times');stack.add_named(lbl('info','No confirmed times for today.'),'empty');entries=[]
         def sun(w,cr):
@@ -774,6 +793,8 @@ def make_application(source,wall=False):
         def update():
             if wall:
                 power.clear(); power.update(read_power())
+                fresh=readout.read(readout_path)
+                if fresh!=readprefs:readprefs.update(fresh);win.queue_draw()
             new = controls.idle_state(power, time.monotonic()-last_input[0])
             transition = tuple(render_idle) != new
             if transition:
@@ -799,8 +820,10 @@ def make_application(source,wall=False):
                 clk.last_system=system;apply()
                 if system:clk.set_visible_child_name('arabisch' if system==1 else 'normal');count.set_visible(system==2);count_ar.set_visible(system==1)
             if system:count.set_visible(system==2);count_ar.set_visible(system==1)
-            countdown = page.countdown.rsplit(':',1)[0] if render_idle[0] and page.countdown.count(':')==2 else page.countdown
-            calendar(snap.get('date'));put(clock,page.clock[:5]);put(clock_ar,page.clock[:5].translate(EASTERN));put(count,countdown);put(count_ar,countdown.translate(EASTERN));put(date_label,sysnum(short_date(snap['date']) if snap.get('date') else tr(page.date)));put(hijri,sysnum(snap.get('hijri','')))
+            countdown = readout.value(page.countdown,readprefs['left'],render_idle[0]);clock_value=readout.value(page.clock,readprefs['clock'],render_idle[0])
+            for name,children in heads.items():
+                for child,text in zip(children,readout.heading(name,readprefs[name]['heading'],tr('Left' if name=='left' else 'Time'))):put(child,text);child.set_visible(bool(text))
+            calendar(snap.get('date'));put(clock,clock_value);put(clock_ar,clock_value.translate(EASTERN));put(count,countdown);put(count_ar,countdown.translate(EASTERN));put(date_label,sysnum(short_date(snap['date']) if snap.get('date') else tr(page.date)));put(hijri,sysnum(snap.get('hijri','')))
             put(citylabel,tr('Location'));sec=controls.card_index(snap['remaining'] if isinstance(snap.get('remaining'),int) else int(snap.get('clock','00:00:00')[-2:]),fx.get('card_boundary','zero'));card_second[0]=sec;action=0 if render_idle[0] else fx.get('second_card',1)
             if not render_idle[0]:strip.queue_draw()
             for j,c in enumerate(cardst):
@@ -924,6 +947,32 @@ def make_application(source,wall=False):
                     power.update({k:int(c.get_active_id()) for k,c in choices.items()});store(power_path,power)
                 activity();dlg.destroy()
             dlg.connect('response',finish);dlg.show_all()
+        def readout_dialog(*_):
+            pop.popdown()
+            dlg=Gtk.Dialog(title=tr('Readout format'),transient_for=win,modal=True)
+            dlg.add_buttons(tr('Cancel'),Gtk.ResponseType.CANCEL,tr('Apply'),Gtk.ResponseType.OK)
+            grid=Gtk.Grid(column_spacing=15,row_spacing=6,margin=15);dlg.get_content_area().add(grid)
+            readers={}
+            for i,(key,title) in enumerate((('clock','Clock'),('left','Countdown')),1):
+                grid.attach(Gtk.Label(label=tr(title)),i,0,1,1);readers[key]={}
+                for row,(field,name) in enumerate((('seconds','Show seconds'),('hm','HH:MM separator'),('ms','MM:SS separator'),('scale','Seconds size (%)'),('gap','Separator spacing (%)'),('fill','Readout lettering'),('heading','Heading script')),1):
+                    if i==1:grid.attach(Gtk.Label(label=tr(name),xalign=0),0,row,1,1)
+                    val=readprefs[key][field]
+                    if field in ('seconds','hm','ms'):
+                        widget=Gtk.CheckButton();widget.set_active(val);read=widget.get_active
+                    elif field in ('fill','heading'):
+                        widget=Gtk.ComboBoxText()
+                        choices=[('inherit','Use style'),('plain','Plain text'),('micro','Mixed digit fill')] if field=='fill' else [('both','Interface + Arabic'),('interface','Interface language'),('arabic','Arabic'),('latin','Transliteration'),('learn','Arabic + transliteration'),('none','No heading')]
+                        for opt,label in choices:widget.append(opt,tr(label))
+                        widget.set_active_id(val);read=widget.get_active_id
+                    else:
+                        widget=Gtk.SpinButton.new_with_range(25 if field=='scale' else 0,125 if field=='scale' else 15,1);widget.set_value(val);read=widget.get_value_as_int
+                    widget.get_accessible().set_name(tr(title)+': '+tr(name));grid.attach(widget,i,row,1,1);readers[key][field]=read
+            def finish(_,response):
+                if response==Gtk.ResponseType.OK:
+                    draft=readout.preferences({key:{field:get() for field,get in fields.items()} for key,fields in readers.items()});store(readout_path,draft);readprefs.update(draft);activity();update();win.queue_draw()
+                dlg.destroy()
+            dlg.connect('response',finish);dlg.show_all()
         def shade(w,cr):
             if render_idle[1]:cr.set_source_rgba(0,0,0,.65);cr.paint()
             return False
@@ -958,6 +1007,7 @@ def make_application(source,wall=False):
         saver=Gtk.CheckButton(label=tr('CPU saver · logo and rain'));saver.set_active(fx.get('cpu_saver',False));saver.connect('toggled',lambda btn:(readfx(),fx.update(cpu_saver=btn.get_active()),writefx()));panel.pack_start(saver,False,False,0)
         shortcut=Gtk.Button(label=tr('Edit Arch logo'));shortcut.connect('clicked',lambda *_:(pop.popdown(),editpart(win,'logo','','Arch logo')));panel.pack_start(shortcut,False,False,0)
         powerbtn=Gtk.Button(label=tr('Display & power'));powerbtn.connect('clicked',power_dialog);panel.pack_start(powerbtn,False,False,0)
+        readbtn=Gtk.Button(label=tr('Readout format'));readbtn.connect('clicked',readout_dialog);panel.pack_start(readbtn,False,False,0)
         ui.add_setting(Gtk, panel)
         groups_ui={};existing=list(panel.get_children())
         for heading in ('Board and language','Artwork and styles','Learning cards','Display and schedule'):

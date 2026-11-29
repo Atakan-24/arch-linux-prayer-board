@@ -59,6 +59,27 @@ def _catalog(source: str) -> dict[str, str]:
 
 
 DE = _catalog('''Bar settings|Leisteneinstellungen
+Readout format|Anzeigeformat
+Clock|Uhr
+Countdown|Restzeit
+Show seconds|Sekunden anzeigen
+HH:MM separator|Trennzeichen HH:MM
+MM:SS separator|Trennzeichen MM:SS
+Seconds size (%)|Sekundengröße (%)
+Separator spacing (%)|Trennzeichenabstand (%)
+Readout lettering|Zifferndarstellung
+Heading script|Schrift der Überschrift
+Use style|Vom Stil übernehmen
+Interface + Arabic|Menüsprache + Arabisch
+Arabic + transliteration|Arabisch + Umschrift
+Arabic|Arabisch
+Transliteration|Umschrift
+No heading|Keine Überschrift
+Show clock|Uhr anzeigen
+Clock color|Uhrfarbe
+Text size (%)|Textgröße (%)
+Live preview|Live-Vorschau
+Prayer box live preview|Live-Vorschau der Gebetsbox
 Countdown row|Countdown-Zeile
 Box background|Boxhintergrund
 Below|Darunter

@@ -12,20 +12,22 @@ A prayer timetable that sits behind your windows on an Arch Linux desktop. Open 
 
 ## Install on Linux
 
-Download `arch-prayer-board-0.4.0.tar.gz` and `SHA256SUMS` from the release into the same directory. This is a per-user **source package**, not a standalone binary. It needs system Python 3.10+, GTK 3, PyGObject with Cairo integration, Pycairo, curl, Node.js with ICU and timezone data. An Arabic font such as Amiri is recommended. On Arch, the core packages are `python`, `gtk3`, `python-gobject`, `python-cairo`, `curl`, `nodejs` and `tzdata`. Use your distribution’s equivalents on other systems.
+Download `arch-prayer-board-0.5.0.tar.gz` and `SHA256SUMS` from the release into the same directory. This is a per-user **source package**, not a standalone binary. It needs system Python 3.10+, GTK 3, PyGObject with Cairo integration, Pycairo, curl, Node.js with ICU and timezone data. An Arabic font such as Amiri is recommended. On Arch, the core packages are `python`, `gtk3`, `python-gobject`, `python-cairo`, `curl`, `nodejs` and `tzdata`. Use your distribution’s equivalents on other systems. The ordinary board does not require bspwm or Polybar. See [platform support](docs/PLATFORMS.md) for the extra conditions that apply to wallpaper and dock modes.
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf arch-prayer-board-0.4.0.tar.gz
-cd arch-prayer-board-0.4.0
+tar -xzf arch-prayer-board-0.5.0.tar.gz
+cd arch-prayer-board-0.5.0
 sh install.sh
 ```
 
 Run the installer as your desktop user, without sudo. Open **Arch Prayer Board** in your applications menu or run `~/.local/bin/arch-prayer-board`. The first launch needs internet access to fetch verified times. Later launches can use the cached timetable while it covers the current date. If the board shows no times, run `~/.local/bin/arch-prayer-board --refresh` to retry.
 
-## Compact bar in 0.4.0
+## New in 0.5.0
 
-Run `~/.local/bin/arch-prayer-board --bar`, click the box, then **Bar settings**. Change the prayer time, countdown and background colors independently. Put the countdown below (default), above, or hide it. For monitor placement and optional numeric panel output, see [bar and panel setup](docs/PLATFORMS.md).
+- **Settings → Board and language → Readout format**: choose the clock and countdown heading scripts, lettering, seconds, separator visibility, spacing and seconds size independently. The default look stays familiar.
+- Run `~/.local/bin/arch-prayer-board --bar`, click the box, then **Bar settings**. Preview colors, text size, the optional city clock and countdown layout before applying. Put the countdown below (default), above, or hide it. See [bar and panel setup](docs/PLATFORMS.md).
+- To upgrade, remove only the three installed program paths in [Uninstall](#uninstall) first; keep your configuration and cache. The installer refuses to replace existing files.
 
 ## Display and power
 
@@ -42,7 +44,7 @@ Choose **Settings → Board and language → Interface language** for English or
 
 <img src="images/location.png" alt="Location chooser with Egypt and Cairo selected" width="560">
 
-The screenshots show a customised desktop. Its Polybar buttons, Hermes launcher assignment and monitor controls are not installed. The package does not change your shell, compositor, power settings or login startup.
+The screenshots show a customised desktop and may depict earlier versions. The public application contains the portable readout and compact bar controls; the personal mini-widget’s active-window detection, wallpaper-reveal/restore shortcut, Polybar theme, reminder services, hardware schedules and Hermes launcher assignment are not installed. The package does not change your shell, compositor, power settings or login startup.
 
 ## Uninstall
 

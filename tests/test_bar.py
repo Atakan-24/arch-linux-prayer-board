@@ -20,6 +20,16 @@ class BarTest(unittest.TestCase):
         self.assertIn('Fajr   04:12', json.loads(panel(snap,'waybar'))['tooltip'])
         self.assertEqual(panel(snap,'polybar'), 'Fajr · 04:12')
 
+    def test_optional_clock_and_validated_size(self):
+        from prayer_bar import bar_lines, settings
+        import json, tempfile
+        snap = {'clock':'12:34:56','next_label':'Fajr','next_time':'04:12','remaining':61}
+        self.assertEqual(bar_lines(snap,'hidden',show_clock=True), [('clock','12:34'),('time','Fajr · 04:12')])
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'bar.json';path.write_text(json.dumps({'show_clock':True,'size':125,'clock':'#123456'}))
+            p=settings(path);self.assertTrue(p['show_clock']);self.assertEqual(p['size'],125);self.assertEqual(p['clock'],'#123456')
+            path.write_text(json.dumps({'show_clock':'true','size':300}));p=settings(path);self.assertFalse(p['show_clock']);self.assertEqual(p['size'],100)
+
     def test_xwayland_is_not_a_desktop_layer(self):
         from board_platform import native_x11
         self.assertFalse(native_x11('GdkX11Display', {'WAYLAND_DISPLAY': 'wayland-1'}))

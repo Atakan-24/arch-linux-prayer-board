@@ -29,11 +29,17 @@ if __name__ == '__main__':
                     grid.get_child_at(1,4).set_active_id('free')
                     grid.get_child_at(1,5).set_active_id('0')
                     grid.get_child_at(1,6).set_value(26)
+                row=8 if mode!='window' else 4
+                grid.get_child_at(1,row).set_active(True)
+                grid.get_child_at(1,row+2).set_value(125)
+                preview=grid.get_child_at(0,row+4 if mode!='window' else row+5).get_child()
+                assert preview.get_text()=='12:34\n00:01:01\nFajr · 04:12', preview.get_text()
+                assert toggle.get_child().get_text()=='Fajr · 04:12\n00:01:01'
                 dialog.response(Gtk.ResponseType.OK)
                 return False
             GLib.idle_add(apply)
             menu.get_children()[1].clicked()
-            assert toggle.get_child().get_text() == '00:01:01\nFajr · 04:12'
+            assert toggle.get_child().get_text() == '12:34\n00:01:01\nFajr · 04:12'
             assert not menu.get_visible()
             def moved():
                 try:
@@ -58,6 +64,6 @@ if __name__ == '__main__':
             raise
         return False
     GLib.timeout_add(450, check)
-    run(lambda: {'rows':[('Fajr','04:12')], 'next_label':'Fajr','next_time':'04:12','remaining':61})
+    run(lambda: {'clock':'12:34:56','rows':[('Fajr','04:12')], 'next_label':'Fajr','next_time':'04:12','remaining':61})
     assert passed
     print(expected, 'bar mapped, dropdown and move verified')

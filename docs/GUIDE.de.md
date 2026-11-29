@@ -22,9 +22,11 @@
 
 ## Vollbild oder Hintergrund?
 
+**Anzeigeformat:** Öffne Einstellungen → Abschnitt für Tafel und Sprache → **Anzeigeformat**. Uhr und Restzeit haben eigene Spalten. Die Schrift der Überschrift kann Menüsprache + Arabisch (Standard), nur Menüsprache, Arabisch, Umschrift, Arabisch + Umschrift oder keine Überschrift sein. Sekunden sind bei der Uhr standardmäßig aus, bei der Restzeit an. Trennzeichen HH:MM und MM:SS sind getrennt schaltbar. Sekundengröße: 25–125 %, Trennzeichenabstand: 0–15 % der Schriftgröße. Für die ursprüngliche Darstellung 100 % und 0 wählen. Die Zifferndarstellung lässt sich auf Normaltext, gemischte Ziffernfüllung oder **Vom Stil übernehmen** setzen; letztere Option gibt die Darstellung an den Elementstil zurück. Die Ziffernsprache bleibt davon unabhängig. **Übernehmen** speichert, **Abbrechen** ändert nichts. Die Lernkarten folgen weiterhin der tatsächlichen Restzeit. Im Ruhemodus werden Sekunden nicht angezeigt.
+
 Der Menüeintrag öffnet die bedienbare Vollbildtafel. `Ctrl+,` öffnet ihre Einstellungen, **×** schließt sie. Für den separaten Hintergrund unter bspwm/X11 starte `~/.local/bin/arch-prayer-board --wall`. Er bleibt von der Vollbildtafel unabhängig. Die Polybar-Leisten und Hardware-Regler des Beispielrechners gehören nicht zum Paket.
 
-Fehlen die Zeiten? `~/.local/bin/arch-prayer-board --refresh` prüft den Abruf im Terminal. Deine Einstellungen liegen in `~/.config/arch-prayer-board/`, heruntergeladene Zeitpläne in `~/.cache/arch-prayer-board/`. Die kompakte Zeitleiste (`--bar`) läuft auch unter Wayland. Leiste und Hintergrund wurden mit headless Sway geprüft; siehe [Plattformhinweise](PLATFORMS.md). Andere Distributionen sind nicht bestätigt.
+Fehlen die Zeiten? `~/.local/bin/arch-prayer-board --refresh` prüft den Abruf im Terminal. Deine Einstellungen liegen in `~/.config/arch-prayer-board/`, heruntergeladene Zeitpläne in `~/.cache/arch-prayer-board/`. Die kompakte Zeitleiste (`--bar`) kann auch unter Wayland laufen. Frühere Versionen wurden auf Arch/X11 geprüft, die Tests für 0.5.0 verwenden eine isolierte Debian-GTK-Umgebung mit synthetischen Daten. Siehe [Plattformhinweise](PLATFORMS.md); andere Kombinationen sind nicht pauschal bestätigt.
 
 ## Anzeige und Energie
 

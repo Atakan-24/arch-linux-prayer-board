@@ -61,6 +61,48 @@ class BoardLanguage(unittest.TestCase):
                 self.assertTrue(cards.get_visible());self.assertEqual(count.get_text(),'00:12:00')
             finally:win.destroy()
 
+    @separate_application
+    def test_readout_format_dialog(self):
+        import view
+        from gi.repository import GLib
+        snap=dict(date='2026-11-28',clock='04:00:33',available=True,rows=[('Fajr','04:12')],next_label='Fajr',next_time='04:12',remaining=721,phase='normal')
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=tmp):
+            app=view.make_application(lambda:snap);app.register(None);app.activate();win=app.get_active_window()
+            try:
+                nodes=list(widgets(win))
+                clock=next(w for w in nodes if hasattr(w,'countdown') and not w.countdown and not w.eastern)
+                count=next(w for w in nodes if getattr(w,'countdown',False) and not w.eastern)
+                self.assertEqual(clock.get_text(),'04:00')
+                self.assertEqual(count.get_text(),'00:12:01')
+                btn=next(w for w in nodes if isinstance(w,Gtk.Button) and w.get_label()=='Readout format')
+                for response in (Gtk.ResponseType.CANCEL,Gtk.ResponseType.OK):
+                    btn.clicked()
+                    dlg=next(w for w in Gtk.Window.list_toplevels() if w.get_title()=='Readout format')
+                    controls={w.get_accessible().get_name():w for w in widgets(dlg) if isinstance(w,(Gtk.CheckButton,Gtk.SpinButton))}
+                    controls['Clock: Show seconds'].set_active(True)
+                    controls['Countdown: Show seconds'].set_active(False)
+                    controls['Clock: HH:MM separator'].set_active(False)
+                    controls['Clock: Seconds size (%)'].set_value(50)
+                    controls['Clock: Separator spacing (%)'].set_value(9)
+                    next(w for w in widgets(dlg) if isinstance(w,Gtk.ComboBoxText) and w.get_accessible().get_name()=='Clock: Heading script').set_active_id('latin')
+                    dlg.response(response)
+                    if response==Gtk.ResponseType.CANCEL:
+                        self.assertEqual(clock.get_text(),'04:00');self.assertFalse((Path(tmp)/'.config/arch-prayer-board/readouts.json').exists())
+                self.assertEqual(clock.get_text(),'04:00:33')
+                self.assertEqual(count.get_text(),'00:12')
+                self.assertIn('al-waqt',[w.get_text() for w in nodes if isinstance(w,Gtk.Label) and w.get_mapped()])
+                self.assertNotIn('الْوَقْت',[w.get_text() for w in nodes if isinstance(w,Gtk.Label) and w.get_mapped()])
+                from board_readout import read
+                prefs=read(Path(tmp)/'.config/arch-prayer-board/readouts.json')
+                self.assertEqual((prefs['clock']['hm'],prefs['clock']['scale'],prefs['clock']['gap']),(False,50,9))
+                loop=GLib.MainLoop();GLib.timeout_add(250,lambda:(loop.quit(),False)[1]);loop.run()
+                self.assertEqual([lay.get_text() for lay,_,_ in clock.runs],['04','00',':','33'])
+                clock_ar=next(w for w in nodes if hasattr(w,'countdown') and not w.countdown and w.eastern)
+                clock.get_parent().set_visible_child(clock_ar)
+                loop=GLib.MainLoop();GLib.timeout_add(250,lambda:(loop.quit(),False)[1]);loop.run()
+                self.assertEqual([lay.get_text() for lay,_,_ in clock_ar.runs],['٠٤','٠٠',':','٣٣'])
+            finally:win.destroy()
+
     def test_language_reload_preserves_overlay_mode(self):
         import subprocess
         probe = '''import sys

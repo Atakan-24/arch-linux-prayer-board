@@ -13,13 +13,16 @@ def caption(snap):
     return tr('No next prayer confirmed' if snap.get('rows') else 'Prayer times unavailable')
 
 
-def bar_lines(snap, layout):
+def bar_lines(snap, layout, show_clock=False):
     lines = [('time', caption(snap))]
     seconds = snap.get('remaining')
     if isinstance(seconds, int) and seconds >= 0 and layout != 'hidden':
         hours, rest = divmod(seconds, 3600)
         minutes, seconds = divmod(rest, 60)
         lines.insert(0 if layout == 'above' else 1, ('countdown', f'{hours:02}:{minutes:02}:{seconds:02}'))
+    clock = snap.get('clock')
+    if show_clock and isinstance(clock,str) and len(clock)>=5:
+        lines.insert(0, ('clock',clock[:5]))
     return lines
 
 
@@ -34,7 +37,7 @@ def panel(snap, fmt):
     return caption(snap)
 
 
-DEFAULTS = dict(edge='top', monitor=-1, x=6, y=6, layout='below', time='#ffffff', countdown='#ffc857', box='#243040')
+DEFAULTS = dict(edge='top', monitor=-1, x=6, y=6, layout='below', time='#ffffff', countdown='#ffc857', box='#243040', clock='#d8e9f8', show_clock=False, size=100)
 EDGES = ('top', 'bottom', 'left', 'right', 'free')
 LAYOUTS = ('below', 'above', 'hidden')
 
@@ -54,7 +57,8 @@ def settings(path):
     if isinstance(raw, dict):
         for k, v in raw.items():
             if ((k == 'edge' and v in EDGES) or (k == 'layout' and v in LAYOUTS)
-                    or (k in ('time','countdown','box') and isinstance(v,str) and re.fullmatch(r'#[0-9a-fA-F]{6}',v))
+                    or (k in ('time','countdown','box','clock') and isinstance(v,str) and re.fullmatch(r'#[0-9a-fA-F]{6}',v))
+                    or (k=='show_clock' and type(v) is bool) or (k=='size' and type(v) is int and 65<=v<=150)
                     or (k in ('monitor','x','y') and type(v) is int and (-1 if k=='monitor' else 0) <= v <= 65535)):
                 prefs[k] = v
     return prefs
@@ -93,6 +97,11 @@ def run(source):
         css = Gtk.CssProvider()
         toggle.get_style_context().add_provider(css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         display = win.get_display()
+        latest = {}
+        def render(target, style, config):
+            lines = bar_lines(latest,config['layout'],config['show_clock'])
+            target.set_markup('\n'.join('<span foreground="%s" size="%s%%">%s</span>' % (config[key],config['size'],GLib.markup_escape_text(value)) for key,value in lines))
+            style.load_from_data(('button { background-image: none; background-color: %s; }' % config['box']).encode())
 
         def position(*_):
             if mode == 'window':
@@ -130,11 +139,13 @@ def run(source):
             grid = Gtk.Grid(column_spacing=10,row_spacing=6,margin=12)
             dialog.get_content_area().add(grid)
             readers = {}
+            fields = []
             def field(key,title,widget,read):
                 row = len(readers)
                 grid.attach(Gtk.Label(label=tr(title), xalign=0),0,row,1,1)
                 grid.attach(widget,1,row,1,1)
                 readers[key] = read
+                fields.append(widget)
             def choice(key,title,options):
                 widget = Gtk.ComboBoxText()
                 for value,name in options:
@@ -160,11 +171,25 @@ def run(source):
                 for key in ('x','y'):
                     spin = Gtk.SpinButton.new_with_range(0,65535,1)
                     spin.set_value(prefs[key]); field(key,'Free '+key.upper(),spin,spin.get_value_as_int)
-            else:
-                grid.attach(Gtk.Label(label=tr('Your desktop positions this window.')),0,len(readers),2,1)
+            show = Gtk.CheckButton();show.set_active(prefs['show_clock']);field('show_clock','Show clock',show,show.get_active)
+            color=Gdk.RGBA();color.parse(prefs['clock']);picker=Gtk.ColorButton.new_with_rgba(color)
+            field('clock','Clock color',picker,lambda:rgb(picker))
+            size=Gtk.SpinButton.new_with_range(65,150,1);size.set_value(prefs['size']);field('size','Text size (%)',size,size.get_value_as_int)
+            row=len(readers)
+            if mode == 'window':
+                grid.attach(Gtk.Label(label=tr('Your desktop positions this window.')),0,row,2,1);row+=1
+            grid.attach(Gtk.Label(label=tr('Live preview')),0,row,2,1)
+            preview=Gtk.Button();preview.set_halign(Gtk.Align.CENTER);sample=Gtk.Label();sample.get_accessible().set_name(tr('Prayer box live preview'));preview.add(sample);preview_css=Gtk.CssProvider();preview.get_style_context().add_provider(preview_css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);grid.attach(preview,0,row+1,2,1)
+            def draft():
+                return {**prefs,**{k:fn() for k,fn in readers.items()}}
+            def preview_update(*_):render(sample,preview_css,draft())
+            for widget in fields:
+                signal='notify::rgba' if isinstance(widget,Gtk.ColorButton) else 'value-changed' if isinstance(widget,Gtk.SpinButton) else 'toggled' if isinstance(widget,Gtk.CheckButton) else 'changed'
+                widget.connect(signal,preview_update)
+            preview_update()
             dialog.show_all()
             if dialog.run() == Gtk.ResponseType.OK:
-                prefs.update({k:fn() for k,fn in readers.items()})
+                prefs.update(draft())
                 prefs['monitor'] = int(prefs['monitor'])
                 try:
                     path.parent.mkdir(parents=True,exist_ok=True)
@@ -186,8 +211,7 @@ def run(source):
                 snap = source()
             except (ValueError, OSError, KeyError, TypeError):
                 snap = {}
-            lines = bar_lines(snap,prefs['layout'])
-            label.set_markup('\n'.join('<span foreground="%s">%s</span>' % (prefs[key],GLib.markup_escape_text(value)) for key,value in lines))
+            latest.clear();latest.update(snap);render(label,css,prefs)
             rows.set_text(timetable(snap))
             return True
         def disclose(*_):
