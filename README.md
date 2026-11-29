@@ -6,6 +6,14 @@ A prayer timetable that sits behind your windows on an Arch Linux desktop. Open 
 
 ![Full-screen prayer board: time remaining on the left, an Arch logo drawn with digits in the centre and seven daily times on the right](images/board.png)
 
+## Watch the live walkthrough
+
+[![Seven seconds of the live color preview](images/live-walkthrough/preview.gif)](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/v0.5.0/Arch-Prayer-Board-Live-Walkthrough.mp4)
+
+[Full 3:34 video (MP4)](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/v0.5.0/Arch-Prayer-Board-Live-Walkthrough.mp4) · [14 chapters and 29 screenshots](docs/WALKTHROUGH.md) · [Deutsch](docs/WALKTHROUGH.de.md)
+
+This is the author’s actual customised Arch desktop; the walkthrough page distinguishes the personal integrations from the public v0.5.0 package.
+
 ## Explore the project
 
 [Illustrated overview](#using-the-board) · [Feature and settings guide](docs/GUIDE.md) · [Compatibility and troubleshooting](docs/GUIDE.md#compatibility-and-troubleshooting) · [Source and settings map](docs/GUIDE.md#where-things-live)

@@ -6,6 +6,14 @@ Eine Gebetstafel für den Arch-Linux-Desktop: Im Hintergrund laufen die Gebetsze
 
 Im Screenshot ist **Dhuhr um 11:50** der nächste Eintrag. Er steht in klarer Schrift, während die übrigen Zeiten aus kleinen Ziffern bestehen. Links zeigt **Left** die verbleibende Zeit und **Time** die Ortszeit. Unten deckt die Tafel passend zur letzten Countdown-Ziffer eine arabische Lernkarte auf.
 
+## Live-Video
+
+[![Live-Vorschau](images/live-walkthrough/preview.gif)](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/v0.5.0/Arch-Prayer-Board-Live-Walkthrough.mp4)
+
+[Vollständiges Video (3:34)](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/v0.5.0/Arch-Prayer-Board-Live-Walkthrough.mp4) · [Kapitel und Erklärung](docs/WALKTHROUGH.de.md) · [Alle 29 Fotos](docs/WALKTHROUGH.md)
+
+Das Video zeigt das persönliche Arch-Setup, nicht ausschließlich den Funktionsumfang des Installationspakets.
+
 ## Handbuch
 
 [Bedienung und Anpassung](docs/GUIDE.de.md) · [Technischer Aufbau (Englisch)](docs/GUIDE.md#where-things-live)
