@@ -14,6 +14,10 @@ A customizable Islamic prayer times wallpaper and widget for Arch Linux desktop 
 
 This is the author’s actual customised Arch desktop; the walkthrough page distinguishes the personal integrations from the public v0.5.0 package.
 
+## Quran memorization in Hermes Desktop
+
+[Hermes Ricing](https://github.com/Atakan-24/hermes-ricing) is an optional companion project for learning surahs while working in Hermes Desktop, with repetition plans, listening history, and this prayer-board-inspired background. The companion is currently a development preview; the standalone Linux prayer board remains independent.
+
 ## Explore the project
 
 [Illustrated overview](#using-the-board) · [Feature and settings guide](docs/GUIDE.md) · [Compatibility and troubleshooting](docs/GUIDE.md#compatibility-and-troubleshooting) · [Source and settings map](docs/GUIDE.md#where-things-live)

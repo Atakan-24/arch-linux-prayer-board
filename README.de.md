@@ -14,6 +14,10 @@ Im Screenshot ist **Dhuhr um 11:50** der nächste Eintrag. Er steht in klarer Sc
 
 Das Video zeigt das persönliche Arch-Setup, nicht ausschließlich den Funktionsumfang des Installationspakets.
 
+## Quran auswendig lernen in Hermes Desktop
+
+[Hermes Ricing](https://github.com/Atakan-24/hermes-ricing) ist ein optionales Begleitprojekt zum Auswendiglernen von Suren während der Arbeit in Hermes Desktop: mit Wiederholungsplänen, Hörverlauf und Gebetstafel-Hintergrund. Das Begleitprojekt ist noch ein Entwicklungsstand; die eigenständige Linux-Gebetstafel bleibt unabhängig.
+
 ## Handbuch
 
 [Bedienung und Anpassung](docs/GUIDE.de.md) · [Technischer Aufbau (Englisch)](docs/GUIDE.md#where-things-live)
