@@ -22,6 +22,22 @@ This is the author’s actual customised Arch desktop; the walkthrough page dist
 
 [Illustrated overview](#using-the-board) · [Feature and settings guide](docs/GUIDE.md) · [Compatibility and troubleshooting](docs/GUIDE.md#compatibility-and-troubleshooting) · [Source and settings map](docs/GUIDE.md#where-things-live)
 
+## Combined Ricing setup (recommended source preview)
+
+Install both the standalone Prayer Board and Hermes Ricing together, or choose either one. The combined preview requires an independently installed compatible Hermes Desktop and the existing Prayer Board dependencies. Quran recordings and translations must be supplied separately; the public source preview does not bundle them.
+
+```sh
+git clone https://github.com/Atakan-24/arch-linux-prayer-board.git
+git clone https://github.com/Atakan-24/hermes-ricing.git
+cd arch-linux-prayer-board
+sh install-ricing.sh                 # both (default)
+# or, instead:
+# sh install-ricing.sh --prayer-only
+# sh install-ricing.sh --hermes-only
+```
+
+Existing installs are never silently replaced. The standalone release instructions below remain available.
+
 ## Install on Linux
 
 Download `arch-prayer-board-0.5.1.tar.gz` and `SHA256SUMS` from the release into the same directory. This is a per-user **source package**, not a standalone binary. It needs system Python 3.10+, GTK 3, PyGObject with Cairo integration, Pycairo, curl, Node.js with ICU and timezone data. An Arabic font such as Amiri is recommended. On Arch, the core packages are `python`, `gtk3`, `python-gobject`, `python-cairo`, `curl`, `nodejs` and `tzdata`. Use your distribution’s equivalents on other systems. The ordinary board does not require bspwm or Polybar. See [platform support](docs/PLATFORMS.md) for the extra conditions that apply to wallpaper and dock modes.

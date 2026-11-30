@@ -22,6 +22,22 @@ Das Video zeigt das persönliche Arch-Setup, nicht ausschließlich den Funktions
 
 [Bedienung und Anpassung](docs/GUIDE.de.md) · [Technischer Aufbau (Englisch)](docs/GUIDE.md#where-things-live)
 
+## Beide Ricing-Komponenten installieren (empfohlen, Quellvorschau)
+
+Die Gebetstafel und Hermes Ricing lassen sich zusammen oder einzeln installieren. Voraussetzungen: kompatibles Hermes Desktop und die unten beschriebenen Gebetstafel-Abhängigkeiten. Quran-Audio und Übersetzungsdaten müssen separat bereitgestellt werden; diese Quellvorschau enthält sie nicht.
+
+```sh
+git clone https://github.com/Atakan-24/arch-linux-prayer-board.git
+git clone https://github.com/Atakan-24/hermes-ricing.git
+cd arch-linux-prayer-board
+sh install-ricing.sh                 # beide (Standard)
+# alternativ statt dessen:
+# sh install-ricing.sh --prayer-only
+# sh install-ricing.sh --hermes-only
+```
+
+Bestehende Installationen werden nicht überschrieben.
+
 ## Land und Stadt wählen
 
 1. **Arch Prayer Board** im Anwendungsmenü starten.
