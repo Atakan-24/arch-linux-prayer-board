@@ -18,6 +18,16 @@ Das Video zeigt das persönliche Arch-Setup, nicht ausschließlich den Funktions
 
 [Hermes Ricing](https://github.com/Atakan-24/hermes-ricing) ist ein optionales Begleitprojekt zum Auswendiglernen von Suren während der Arbeit in Hermes Desktop: mit Wiederholungsplänen, Hörverlauf und Gebetstafel-Hintergrund. Das Begleitprojekt ist noch ein Entwicklungsstand; die eigenständige Linux-Gebetstafel bleibt unabhängig.
 
+### Hermes-Setup in Bewegung
+
+[![Quran-Fokus und farbwechselndes Arch-Logo](docs/media/hermes-workspace/motion.gif)](https://atakan-24.github.io/hermes-ricing/#workspace-motion)
+
+[![Quran-Lesen im Hermes-Setup](docs/media/hermes-workspace/reading.png)](https://atakan-24.github.io/hermes-ricing/#workspace-motion)
+
+[▶ Komplettes Hermes-Setup als Video](https://atakan-24.github.io/hermes-ricing/#workspace-motion) · [Quran-Wortverfolgung](https://atakan-24.github.io/hermes-ricing/#mac-quran-follow)
+
+Die isolierte Mac-Komponenten-Demo zeigt den farbwechselnden Arch-Hintergrund, die Abdunklung im Quran-Fokus, die Wortverfolgung anhand passender Zeitmarken und die Gebetstafel-Vorschau. Stumme Wiedergabesimulation mit Beispielwerten, ohne private Chats.
+
 ## Handbuch
 
 [Bedienung und Anpassung](docs/GUIDE.de.md) · [Technischer Aufbau (Englisch)](docs/GUIDE.md#where-things-live)

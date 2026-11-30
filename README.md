@@ -18,6 +18,16 @@ This is the author’s actual customised Arch desktop; the walkthrough page dist
 
 [Hermes Ricing](https://github.com/Atakan-24/hermes-ricing) is an optional companion project for learning surahs while working in Hermes Desktop, with repetition plans, listening history, and this prayer-board-inspired background. The companion is currently a development preview; the standalone Linux prayer board remains independent.
 
+### Hermes workspace in motion
+
+[![Quran focus, moving verses and rainbow Arch logo](docs/media/hermes-workspace/motion.gif)](https://atakan-24.github.io/hermes-ricing/#workspace-motion)
+
+[![Quran reading in the Hermes workspace](docs/media/hermes-workspace/reading.png)](https://atakan-24.github.io/hermes-ricing/#workspace-motion)
+
+[▶ Watch the complete Hermes setup video](https://atakan-24.github.io/hermes-ricing/#workspace-motion) · [Quran word-follow video](https://atakan-24.github.io/hermes-ricing/#mac-quran-follow) · [Hermes Ricing source](https://github.com/Atakan-24/hermes-ricing)
+
+The isolated Mac component demo shows the animated Arch-style background, Quran focus dimming, automatic word tracking using recording-specific timing, and the prayer timetable preview. Example account values only; silent playback simulation, no private conversations.
+
 ## Explore the project
 
 [Illustrated overview](#using-the-board) · [Feature and settings guide](docs/GUIDE.md) · [Compatibility and troubleshooting](docs/GUIDE.md#compatibility-and-troubleshooting) · [Source and settings map](docs/GUIDE.md#where-things-live)
