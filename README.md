@@ -1,5 +1,9 @@
 # Arch Ricing Prayer Times · Arch Linux Prayer Board
 
+[Download the early desktop ricing beta (ZIP)](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/ricing-v0.1.0-beta.1/desert-matrix-ricing-beta.1.zip) · [Suggest an idea or share a reference](https://github.com/Atakan-24/arch-linux-prayer-board/issues/new?template=ricing-idea.md)
+
+This optional experiment has only limited testing on Arch Linux with bspwm/X11. It does not replace the stable prayer board.
+
 [Optional bspwm desktop UI: app wheel, window chooser and Quran practice](https://github.com/Atakan-24/arch-linux-prayer-board/tree/main/desktop-ui) · [Screenshot](https://github.com/Atakan-24/arch-linux-prayer-board/blob/main/desktop-ui/preview.png)
 
 [Deutsch](README.de.md) · [Download for Linux](../../releases/latest)
