@@ -1,5 +1,7 @@
 # Arch Ricing Prayer Times · Gebetstafel für Linux
 
+[Optionale bspwm-Oberfläche: Arch-Rad, Fensterwahl und Quran-Übung](https://github.com/Atakan-24/arch-linux-prayer-board/tree/main/desktop-ui) · [Bild vom Beelink](https://github.com/Atakan-24/arch-linux-prayer-board/blob/main/desktop-ui/preview.png)
+
 Eine Gebetstafel für den Arch-Linux-Desktop: Im Hintergrund laufen die Gebetszeiten mit, vor der Tafel kannst du ganz normal arbeiten. Die Vollbildansicht öffnest du über den Anwendungsstarter; der Knopf **Prayer Time** im Beispielbild ist Teil des persönlichen Panels.
 
 ![Gebetstafel mit Countdown links, goldenem Arch-Logo aus Ziffern in der Mitte und den Gebetszeiten rechts](images/board.png)

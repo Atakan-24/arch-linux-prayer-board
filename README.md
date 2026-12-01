@@ -1,5 +1,7 @@
 # Arch Ricing Prayer Times · Arch Linux Prayer Board
 
+[Optional bspwm desktop UI: app wheel, window chooser and Quran practice](https://github.com/Atakan-24/arch-linux-prayer-board/tree/main/desktop-ui) · [Screenshot](https://github.com/Atakan-24/arch-linux-prayer-board/blob/main/desktop-ui/preview.png)
+
 [Deutsch](README.de.md) · [Download for Linux](../../releases/latest)
 
 A customizable Islamic prayer times wallpaper and widget for Arch Linux desktop ricing (bspwm/X11 and supported Wayland sessions). Open the full-screen board to change location, read the countdown or practise Arabic numerals. The timetable comes from the Fazilet Calendar; Cairo is the initial city.
