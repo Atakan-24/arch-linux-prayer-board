@@ -1,10 +1,10 @@
-# Desert Matrix Desktop · Beta 2
+# Prayer Time Full Riceing
 
-[Video ansehen](https://atakan-24.github.io/arch-linux-prayer-board/desktop/) · [ZIP herunterladen](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/desktop-v0.2.0-beta.2/desert-matrix-desktop.zip)
+[Video ansehen](https://atakan-24.github.io/arch-linux-prayer-board/desktop/) · [ZIP herunterladen](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/prayer-time-full-riceing-v1.0.0/prayer-time-full-riceing.zip)
 
 ## Installieren (Arch Linux, bspwm/X11)
 
-ZIP entpacken, Terminal im Ordner `desert-matrix-desktop` öffnen. Programme aus den Arch-Paketquellen: `python python-gobject python-cairo gtk3 libwnck3 bspwm polybar ttf-dejavu curl nodejs`. Für Terminal, WLAN, Bluetooth, Ton, Foto, Sperre und Dateien zusätzlich: `kitty rofi networkmanager libnm nm-connection-editor blueman alsa-lib maim slop xclip xdg-user-dirs libnotify i3lock thunar`. Für die arabische Schrift empfiehlt sich `noto-fonts`. Python aus dem System verwenden, nicht aus einer venv.
+ZIP entpacken, Terminal im Ordner `prayer-time-full-riceing` öffnen. Programme aus den Arch-Paketquellen: `python python-gobject python-cairo gtk3 libwnck3 bspwm polybar ttf-dejavu curl nodejs`. Für Terminal, WLAN, Bluetooth, Ton, Foto, Sperre und Dateien zusätzlich: `kitty rofi networkmanager libnm nm-connection-editor blueman alsa-lib maim slop xclip xdg-user-dirs libnotify i3lock thunar`. Für die arabische Schrift empfiehlt sich `noto-fonts`. Python aus dem System verwenden, nicht aus einer venv.
 
     /usr/bin/python3 setup-desktop.py preview
     /usr/bin/python3 setup-desktop.py apply
@@ -17,7 +17,9 @@ Im Anwendungsmenü **Desert Matrix** öffnen. Unter **Standort** die eigene Stad
 - Das Terminal ist ein eigener Starter: Es ersetzt nicht ungefragt deine Shell oder deinen Standardterminal. Das Thunar-Farbschema liegt in `desktop-ui/tools/Thunar.css`; bei Bedarf in dein GTK-3-Stylesheet importieren. Der Installer verändert dieses nicht.
 - Sperren nutzt i3lock mit `desktop-ui/art/login.png`. Dieses neutrale Motiv kann auch als Hintergrund des eigenen Anmeldemanagers gewählt werden. Der Installer verändert weder LightDM noch Autologin, Konten oder systemweite Energie-Richtlinien. Bestätigte Bereitschaft, Neustart und Ausschalten unterliegen den Rechten der lokalen Sitzung.
 - Audioaufnahmen und Lernstände sind nicht enthalten. [Hermes Ricing](https://github.com/Atakan-24/hermes-ricing) ist ein eigenständiges optionales Paket.
-- Auf Arch/bspwm mit separatem Testbenutzerverzeichnis geprüft: Vorschau, Installation, Rücknahme, Neuinstallation, beide Leisten, Rad und Suche, Audiomixer, Terminal und Bereichsauswahl. Der Film verwendet eine öffentliche Tafelaufnahme als Hintergrund, zeigt anschließend auch das gestartete Tafelfenster. Der Schluss zeigt das Anmeldemotiv, keinen echten Anmeldevorgang. WLAN-Wechsel und disruptive Energieaktionen sind nicht Teil des Films. Keine Zusage für andere Distributionen oder vollständige Wayland-Unterstützung.
+- Auf Arch/bspwm mit separatem Testbenutzerverzeichnis geprüft: Vorschau, Installation, Rücknahme, Neuinstallation, beide Leisten, Rad und Suche, Audiomixer, Terminal und Bereichsauswahl. Das Hauptvideo zeigt den echten Beelink; die persönliche Oberfläche und das portable Paket sind nicht identisch.
+
+Optional für vorhandenes Hermes Desktop: `python3 hermes-suite/setup.py plan` und `python3 hermes-suite/setup.py install`. Die zusätzlichen privaten Logo-Regler sind nicht enthalten.
 
 ### Entfernen
 

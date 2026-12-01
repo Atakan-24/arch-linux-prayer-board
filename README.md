@@ -1,3 +1,7 @@
+# Prayer Time Full Riceing
+
+[Download ZIP](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/prayer-time-full-riceing-v1.0.0/prayer-time-full-riceing.zip) · [Live-Video](https://atakan-24.github.io/arch-linux-prayer-board/desktop/) · [Installation](DESKTOP.md) · [Hermes Desktop](hermes-suite/README.md)
+
 # Arch Ricing Prayer Times · Arch Linux Prayer Board
 
 [Desktop suite: download and installation](DESKTOP.md) · [Watch the desktop tour](https://atakan-24.github.io/arch-linux-prayer-board/desktop/)
