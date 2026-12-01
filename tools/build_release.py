@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = 'arch-prayer-board-0.5.1'
-FILES = '''README.md README.de.md install.sh arch-prayer-board
+FILES = '''README.md README.de.md install.sh install-ricing.sh arch-prayer-board
 app/board_appearance.py app/board_controls.py app/board_readout.py app/board_platform.py app/city-list.json app/city-picker.py app/data.py app/prayer_bar.py app/ui_language.py app/view.py
 docs/GALLERY.md docs/GUIDE.md docs/GUIDE.de.md docs/PLATFORMS.md
 images/board.png images/location.png images/gallery/closed-cards.png images/gallery/dense-rain-wave.png images/gallery/desktop-two-apps.png images/gallery/editor.png
@@ -32,7 +32,7 @@ def build(out):
             for name, data in sorted(files.items()):
                 member = tarfile.TarInfo(f'{NAME}/{name}')
                 member.size = len(data)
-                member.mode = 0o755 if name in ('arch-prayer-board', 'install.sh') else 0o644
+                member.mode = 0o755 if name in ('arch-prayer-board', 'install.sh', 'install-ricing.sh') else 0o644
                 tar.addfile(member, io.BytesIO(data))
     (out / 'SHA256SUMS').write_text(f'{checksum(archive.read_bytes())}  {archive.name}\n')
 
