@@ -552,6 +552,9 @@ def make_application(source,wall=False):
                     args=[] if m==1 else ['-e',*resolve('hermes' if m==2 else lc['command'])];subprocess.Popen(['/usr/bin/alacritty',*args],cwd=Path.home(),start_new_session=True)
             except (OSError,ValueError,GLib.Error,AttributeError) as e:logging.warning('Launcher: %s',e)
         if wall and mode=='x11':GLib.timeout_add(500,restack_bspwm,win)
+        suite_wheel=Path(__file__).resolve().parents[1]/'desktop-ui/foreground.py'
+        suite_wall=wall and suite_wheel.is_file() and mode=='x11'
+        pending=[0]
         region=[cairo.Region()]
         def shape():
             if not win.get_realized():return
@@ -561,9 +564,10 @@ def make_application(source,wall=False):
             if art[0] and art[4] and lc['mode']:
                 size=sz;cc.translate(pxx,pyy);cc.rotate(angle);cc.translate(-size/2,-size/2);cc.scale(size,size);arch_outline(cc);cc.set_source_rgb(1,1,1);cc.fill()
             region[0]=Gdk.cairo_region_create_from_surface(mask)
-            if wall and mode=='x11':win.get_window().set_pass_through(False);win.get_window().input_shape_combine_region(region[0],0,0)
+            if wall and mode=='x11':win.get_window().set_pass_through(False);win.get_window().input_shape_combine_region(cairo.Region(cairo.RectangleInt(0,0,geo.width,geo.height)) if suite_wall else region[0],0,0)
         clicks=Gtk.GestureMultiPress.new(win);clicks.set_button(1);clicks.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         def logo_press(g,n,x,y):
+            if suite_wall:return
             if not lc['mode'] or drag.get_propagation_phase()!=Gtk.PropagationPhase.NONE or not region[0].contains_point(int(x),int(y)):return
             if not wall:
                 obj=Gtk.get_event_widget(Gtk.get_current_event()) if Gtk.get_current_event() else None
@@ -575,11 +579,30 @@ def make_application(source,wall=False):
         win.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK)
         if wall:
             def wall_click(w,e):
-                if e.button==1:open_target();return True
+                if suite_wall:
+                    import socket,os
+                    def close_rad():
+                        try:
+                            with socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM) as sock:sock.sendto(b'close',str(Path(os.environ['XDG_RUNTIME_DIR'])/'dm-wheel.sock'))
+                        except OSError:pass
+                    def launch_rad():pending[0]=0;subprocess.Popen([sys.executable,'-B',str(suite_wheel),'wheel']);return False
+                    if e.button==1:
+                        if fx.get('left_wheel'):launch_rad()
+                        else:close_rad()
+                        return True
+                    if e.button==3 and e.type==Gdk.EventType.BUTTON_PRESS:
+                        if pending[0]:GLib.source_remove(pending[0])
+                        pending[0]=GLib.timeout_add(Gtk.Settings.get_default().get_property('gtk-double-click-time')+25,launch_rad);return True
+                    if e.button!=3 or e.type!=Gdk.EventType.DOUBLE_BUTTON_PRESS:return False
+                    if pending[0]:GLib.source_remove(pending[0]);pending[0]=0
+                    close_rad()
+                elif e.button==1:open_target();return True
                 if e.button!=3:return False
                 menu=Gtk.Menu();toggle_motion=Gtk.CheckMenuItem(label=tr('Animate artwork'));readfx();toggle_motion.set_active(fx.get('animate_art',True));toggle_motion.connect('toggled',lambda item:(readfx(),fx.update(animate_art=item.get_active()),writefx()));menu.append(toggle_motion)
                 item=Gtk.MenuItem(label=tr('Display & power'));item.connect('activate',power_dialog);menu.append(item)
                 def change(**values):readfx();fx.update(values);writefx()
+                if suite_wall:
+                    direct=Gtk.CheckMenuItem(label='Linksklick öffnet das Rad');direct.set_active(bool(fx.get('left_wheel')));direct.connect('toggled',lambda b:change(left_wheel=b.get_active()));menu.append(direct)
                 speedmenu=Gtk.Menu();entry=Gtk.MenuItem(label=tr('Wave speed'));entry.set_submenu(speedmenu);menu.append(entry)
                 for label,rate in [('Slow',20),('Normal',40),('Fast',75),('Very fast',120),('Maximum',180)]:
                     opt=Gtk.MenuItem(label=tr(label));opt.connect('activate',lambda _,rate=rate:change(wave_speed=rate));speedmenu.append(opt)
@@ -1044,7 +1067,7 @@ def make_application(source,wall=False):
         if wall:
             gear.hide();close.hide()
             if mode=='x11':win.get_window().lower()
-            win.get_window().set_pass_through(True)
+            win.get_window().set_pass_through(not suite_wall)
         apply();update();timer=GLib.timeout_add_seconds(1,update)
         def cleanup(*_):frametimer[0] and GLib.source_remove(frametimer[0]);GLib.source_remove(timer);Gtk.StyleContext.remove_provider_for_screen(screen,css);Gtk.StyleContext.remove_provider_for_screen(screen,pcss)
         win.connect('destroy',cleanup)

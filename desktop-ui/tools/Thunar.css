@@ -1,0 +1,7 @@
+/* Desert Matrix palette; only Thunar windows. */
+.thunar, .thunar background, .thunar box, .thunar paned, .thunar scrolledwindow, .thunar viewport, .thunar grid, .thunar stack, .thunar .view, .thunar treeview, .thunar iconview, .thunar toolbar, .thunar headerbar, .thunar menubar, .thunar statusbar, .thunar notebook, .thunar notebook header, .thunar .sidebar, .thunar entry, .thunar button, .thunar menu, .thunar menuitem, .thunar popover { background-image:none; background-color:#000000; color:#f1d9b3; border-color:#604c32; }
+.thunar label, .thunar image {color:#e5c18c;}
+.thunar separator, .thunar paned > separator {background-color:#624b2d;}
+.thunar button:hover, .thunar menuitem:hover, .thunar tab:checked {background-color:#302419;color:#ffe2b0;}
+.thunar .view:selected, .thunar treeview:selected, .thunar iconview:selected, .thunar entry selection, .thunar row:selected {background-color:#d8b786;color:#171008;}
+.thunar scrollbar trough {background-color:#000000;} .thunar scrollbar slider {background-color:#967950;}
