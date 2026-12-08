@@ -1,20 +1,10 @@
-# Prayer Time Full Riceing
+# Arch Ricing Prayer Times
 
-[![Prayer Time Full Riceing – vollständige Live-Aufnahme vom Beelink](docs/media/full-riceing-live.gif)](https://atakan-24.github.io/arch-linux-prayer-board/desktop/beelink-live.mp4)
+[![Full desktop ricing recorded live on Arch Linux](docs/media/full-riceing-live.gif)](https://atakan-24.github.io/arch-linux-prayer-board/desktop/beelink-live.mp4)
 
-[Download ZIP](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/prayer-time-full-riceing-v1.0.0/prayer-time-full-riceing.zip) · [Live-Video](https://atakan-24.github.io/arch-linux-prayer-board/desktop/) · [Installation](DESKTOP.md) · [Hermes Desktop](hermes-suite/README.md)
+**Download:** [Prayer board 0.5.1](../../releases/tag/v0.5.1) · [Full desktop ricing v1.0.0 (ZIP)](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/prayer-time-full-riceing-v1.0.0/prayer-time-full-riceing.zip) · **Watch:** [desktop tour](https://atakan-24.github.io/arch-linux-prayer-board/desktop/) · **Install:** [prayer board](#install-on-linux) · [desktop suite](DESKTOP.md) · [Hermes Desktop](hermes-suite/README.md) · [Deutsch](README.de.md)
 
-# Arch Ricing Prayer Times · Arch Linux Prayer Board
-
-[Desktop suite: download and installation](DESKTOP.md) · [Watch the desktop tour](https://atakan-24.github.io/arch-linux-prayer-board/desktop/)
-
-[Download the early desktop ricing beta (ZIP)](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/ricing-v0.1.0-beta.1/desert-matrix-ricing-beta.1.zip) · [Suggest an idea or share a reference](https://github.com/Atakan-24/arch-linux-prayer-board/issues/new?template=ricing-idea.md)
-
-This optional experiment has only limited testing on Arch Linux with bspwm/X11. It does not replace the stable prayer board.
-
-[Optional bspwm desktop UI: app wheel, window chooser and Quran practice](https://github.com/Atakan-24/arch-linux-prayer-board/tree/main/desktop-ui) · [Screenshot](https://github.com/Atakan-24/arch-linux-prayer-board/blob/main/desktop-ui/preview.png)
-
-[Deutsch](README.de.md) · [Download for Linux](../../releases/latest)
+**Status:** the prayer board (v0.5.1) is the stable part. The full desktop ricing for bspwm/X11 and the optional [desktop UI](desktop-ui) are newer and have only limited testing on Arch Linux. [Suggest an idea](https://github.com/Atakan-24/arch-linux-prayer-board/issues/new?template=ricing-idea.md).
 
 A customizable Islamic prayer times wallpaper and widget for Arch Linux desktop ricing (bspwm/X11 and supported Wayland sessions). Open the full-screen board to change location, read the countdown or practise Arabic numerals. The timetable comes from the Fazilet Calendar; Cairo is the initial city.
 
