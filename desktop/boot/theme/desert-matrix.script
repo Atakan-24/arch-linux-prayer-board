@@ -1,0 +1,246 @@
+// Desert Matrix boot animation. The images are rendered by render.py.
+Window.SetBackgroundTopColor(0.030, 0.022, 0.014);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+W = Window.GetWidth();
+H = Window.GetHeight();
+OX = Window.GetX();
+OY = Window.GetY();
+S = H / 1080;
+if (W / 1920 < S) S = W / 1920;
+MODE = Plymouth.GetMode();
+OFF = (MODE == "shutdown" || MODE == "reboot");
+
+fun load(name) {
+    local.img = Image(name + ".png");
+    if (S != 1) img = img.Scale(Math.Int(img.GetWidth() * S), Math.Int(img.GetHeight() * S));
+    return img;
+}
+fun put(img, x, y, z, a) {
+    local.s = Sprite(img);
+    s.SetPosition(OX + x, OY + y, z);
+    s.SetOpacity(a);
+    return s;
+}
+fun clamp(v) { if (v < 0) return 0; if (v > 1) return 1; return v; }
+fun ease(v) { v = 1 - clamp(v); return 1 - v * v * v; }
+
+t = 0;
+
+// ---- rain ----
+for (i = 0; i < 10; i++) strip[i] = load("regen" + i);
+drops = Math.Int(W / (40 * S));
+for (i = 0; i < drops; i++) {
+    n = Math.Int(Math.Random() * 9.99);
+    d[i].h = strip[n].GetHeight();
+    d[i].x = Math.Int(i * 40 * S + Math.Random() * 14 * S);
+    d[i].y = 0 - d[i].h + Math.Random() * (H + d[i].h) * 0.9;
+    d[i].v = (3.5 + Math.Random() * 8) * S;
+    d[i].a = 0.30 + Math.Random() * 0.55;
+    d[i].s = put(strip[n], d[i].x, d[i].y, 1, 0);
+}
+fun rain() {
+    fade = clamp(t / 12);
+    for (i = 0; i < drops; i++) {
+        d[i].y += d[i].v;
+        if (d[i].y > H) {
+            d[i].y = 0 - d[i].h - Math.Random() * 200 * S;
+            d[i].v = (3.5 + Math.Random() * 8) * S;
+        }
+        d[i].s.SetY(OY + Math.Int(d[i].y));
+        if (t < 14) d[i].s.SetOpacity(d[i].a * fade);
+    }
+}
+
+// ---- Logo ----
+SL = 23;
+LW = 460 * S;
+LX = Math.Int((W - LW) / 2);
+LY = Math.Int(H * 0.15);
+CUT = 20 * S;
+dark = load("dunkel");
+darksprite = put(dark, (W - dark.GetWidth()) / 2, LY + LW / 2 - dark.GetHeight() * 0.42, 5, 1);
+glow = put(load("schein"), LX - 60 * S, LY - 60 * S, 6, 0);
+flash = put(load("blitz"), LX, LY, 9, 0);
+for (i = 0; i < SL; i++) {
+    l[i].s = put(load("logo" + i), LX, LY + i * CUT, 8, 0);
+    l[i].from = (Math.Random() * 2 - 1) * W * 0.45;
+    l[i].wait = (SL - i) * 0.7 + Math.Random() * 6;
+}
+glitch = 0;
+nextglitch = 115;
+fun logo() {
+    if (OFF) {
+        // On shutdown the logo falls apart
+        for (i = 0; i < SL; i++) {
+            p = clamp((t - 20 - i * 1.5) / 45);
+            l[i].s.SetX(OX + LX - l[i].from * p * p);
+            l[i].s.SetOpacity(1 - p);
+        }
+        glow.SetOpacity(0.7 * (1 - clamp(t / 60)));
+        return;
+    }
+    if (t < 46) {
+        for (i = 0; i < SL; i++) {
+            p = (t - l[i].wait) / 20;
+            jitter = 0;
+            if (p > 0 && p < 1) jitter = (Math.Random() - 0.5) * 34 * S * (1 - p);
+            l[i].s.SetX(OX + Math.Int(LX + l[i].from * (1 - ease(p)) + jitter));
+            l[i].s.SetOpacity(clamp(p * 2));
+        }
+    }
+    if (t >= 38 && t < 80) flash.SetOpacity(clamp(1 - Math.Abs(t - 43) / (5 + 24 * (t > 43))));
+    if (t == 80) flash.SetOpacity(0);
+    if (t >= 38) glow.SetOpacity(clamp((t - 38) / 8) * (0.72 + 0.28 * Math.Sin(t / 16)));
+    // A short glitch every few seconds
+    if (t >= nextglitch) { glitch = 9; nextglitch = t + 120 + Math.Random() * 130; }
+    if (glitch > 0) {
+        glitch--;
+        for (i = 0; i < SL; i++) {
+            shift = 0;
+            if (glitch > 0 && Math.Random() > 0.6) shift = (Math.Random() - 0.5) * 120 * S;
+            l[i].s.SetX(OX + Math.Int(LX + shift));
+        }
+        flash.SetOpacity(0.25 * (glitch % 3 == 1));
+        flash.SetX(OX + LX + (Math.Random() - 0.5) * 40 * S * (glitch > 0));
+    }
+}
+
+// ---- the title decrypts ----
+TY = LY + LW + 34 * S;
+STEP = 44 * S;
+for (i = 0; i < 6; i++) wirr[i] = load("wirr" + i);
+for (i = 0; i < 13; i++) {
+    if (i != 6) {
+        c[i].img = load("titel" + i);
+        c[i].s = put(c[i].img, (W - 13 * STEP) / 2 + i * STEP, TY, 8, 0);
+        c[i].at = 36 + i * 2.4;
+        if (OFF) c[i].at = 0;
+        c[i].ok = 0;
+    }
+}
+subname = "start";
+if (MODE == "shutdown") subname = "off";
+if (MODE == "reboot") subname = "neu";
+subimg = load(subname);
+sub = put(subimg, (W - subimg.GetWidth()) / 2, TY + 76 * S, 8, 0);
+fun title() {
+    if (t > 130) return;
+    for (i = 0; i < 13; i++) {
+        if (i != 6 && !c[i].ok && t > c[i].at - 12) {
+            c[i].s.SetOpacity(1);
+            if (t >= c[i].at) { c[i].s.SetImage(c[i].img); c[i].ok = 1; }
+            else if (t % 2 == 0) c[i].s.SetImage(wirr[Math.Int(Math.Random() * 5.99)]);
+        }
+    }
+    sub.SetOpacity(clamp((t - 64 * !OFF) / 14));
+}
+
+// ---- progress ----
+BW = 620 * S;
+BX = Math.Int((W - BW) / 2);
+BY = Math.Int(TY + 128 * S);
+fill = load("balken");
+BH = fill.GetHeight();
+if (BH < 1) BH = 1;
+if (!OFF) track = put(load("leiste"), BX, BY, 7, 1);
+bar = put(fill, BX, BY, 8, 0);
+sparkimg = load("funke");
+spark = put(sparkimg, BX, BY + BH / 2 - sparkimg.GetHeight() / 2, 9, 0);
+goal = 0;
+now = 0;
+fun on_progress(duration, progress) { if (progress > goal) goal = progress; }
+Plymouth.SetBootProgressFunction(on_progress);
+fun progress() {
+    if (OFF) return;
+    target = goal;
+    if (target < t / 900) target = t / 900;
+    now += (clamp(target) - now) * 0.08;
+    width = Math.Int(BW * now);
+    if (width > 1) {
+        bar.SetImage(fill.Scale(width, BH));
+        bar.SetOpacity(1);
+        spark.SetX(OX + BX + width - sparkimg.GetWidth() / 2);
+        spark.SetOpacity(0.7 + 0.3 * Math.Sin(t / 3));
+    }
+}
+
+// ---- light beam ----
+beamimg = load("strahl");
+if (beamimg.GetWidth() < W) beamimg = beamimg.Scale(W, beamimg.GetHeight());
+beam = put(beamimg, 0, 0 - 100 * S, 10, 0.8);
+fun scan() { beam.SetY(OY + Math.Int((t * 9 * S) % (H * 1.9)) - 100 * S); }
+
+// ---- real boot log: services reported by systemd ----
+LINES = 9;
+LH = Math.Int(22 * S);
+SIZE = Math.Int(12 * S);
+if (SIZE < 8) SIZE = 8;
+FONT = "JetBrains Mono " + SIZE;
+for (i = 0; i < LINES; i++) { log[i] = Sprite(); log[i].SetZ(12); logimg[i] = 0; }
+count = 0;
+ground = load("konsole");
+if (!OFF) groundsprite = put(ground, 0, H - ground.GetHeight(), 5, 1);
+last = "";
+fun on_status(status) {
+    if (status == "" || status == last) return;
+    last = status;
+    for (i = 0; i < LINES - 1; i++) logimg[i] = logimg[i + 1];
+    logimg[LINES - 1] = Image.Text("[  OK  ]  " + status, 0.945, 0.812, 0.596, 1, FONT);
+    count++;
+    for (i = 0; i < LINES; i++) {
+        if (i >= LINES - count) {
+            log[i].SetImage(logimg[i]);
+            log[i].SetPosition(OX + 48 * S, OY + H - (LINES - i) * LH - 40 * S, 12);
+            log[i].SetOpacity(0.25 + 0.75 * (i + 1) / LINES);
+        }
+    }
+}
+Plymouth.SetUpdateStatusFunction(on_status);
+
+// ---- messages and password prompts must always be visible ----
+note = Sprite();
+fun on_message(text) {
+    img = Image.Text(text, 1, 0.95, 0.84, 1, FONT);
+    note.SetImage(img);
+    note.SetPosition(OX + (W - img.GetWidth()) / 2, OY + BY + 40 * S, 20);
+    note.SetOpacity(1);
+}
+fun off_message(text) { note.SetOpacity(0); }
+Plymouth.SetDisplayMessageFunction(on_message);
+Plymouth.SetHideMessageFunction(off_message);
+
+ask = Sprite();
+stars = Sprite();
+fun on_password(prompt, bullets) {
+    img = Image.Text(prompt, 1, 0.95, 0.84, 1, FONT);
+    ask.SetImage(img);
+    ask.SetPosition(OX + (W - img.GetWidth()) / 2, OY + BY + 70 * S, 20);
+    ask.SetOpacity(1);
+    line = "> ";
+    for (i = 0; i < bullets; i++) line += "*";
+    img = Image.Text(line + "_", 0.945, 0.812, 0.596, 1, FONT);
+    stars.SetImage(img);
+    stars.SetPosition(OX + (W - img.GetWidth()) / 2, OY + BY + 100 * S, 20);
+    stars.SetOpacity(1);
+}
+fun on_question(prompt, entry) {
+    on_password(prompt, 0);
+    img = Image.Text("> " + entry + "_", 0.945, 0.812, 0.596, 1, FONT);
+    stars.SetImage(img);
+    stars.SetX(OX + (W - img.GetWidth()) / 2);
+}
+fun on_normal() { ask.SetOpacity(0); stars.SetOpacity(0); }
+Plymouth.SetDisplayPasswordFunction(on_password);
+Plymouth.SetDisplayQuestionFunction(on_question);
+Plymouth.SetDisplayNormalFunction(on_normal);
+
+fun refresh() {
+    t++;
+    rain();
+    logo();
+    title();
+    progress();
+    scan();
+}
+Plymouth.SetRefreshFunction(refresh);

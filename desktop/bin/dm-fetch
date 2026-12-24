@@ -1,0 +1,119 @@
+#!/usr/bin/python3
+"""Arch logo for the terminal: assembles from Arabic numerals, glitches, shows real system data.
+
+dm-fetch          play once, the picture stays
+dm-fetch --live   keeps running with rain and glitches, Ctrl+C quits
+"""
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+GOLD, PALE, SAND, DARK = (241, 207, 152), (255, 242, 214), (184, 138, 77), (92, 68, 38)
+DIGITS = "٠١٢٣٤٥٦٧٨٩"
+# Half width outside and inside (the arch) per row, always symmetric
+INNER = [-1] * 10 + [1, 2, 3, 3, 4, 6, 10, 14]
+SHAPE = [" " * (17 - y) + "".join(" " if abs(x) <= hole else "#" for x in range(-y, y + 1))
+         for y, hole in enumerate(INNER)]
+WIDTH = max(map(len, SHAPE))
+
+
+def paint(color, text):
+    return "\x1b[38;2;%d;%d;%dm%s" % (*color, text)
+
+
+def shell(command):
+    try:
+        return subprocess.run(command, shell=True, capture_output=True, text=True, timeout=3).stdout.strip()
+    except subprocess.TimeoutExpired:
+        return ""
+
+
+def facts():
+    mem = {r.split(":")[0]: int(r.split()[1]) for r in Path("/proc/meminfo").read_text().splitlines()}
+    cpu = re.search(r"model name\s*:\s*(.+)", Path("/proc/cpuinfo").read_text())
+    up = int(float(Path("/proc/uptime").read_text().split()[0]))
+    used, disk = mem["MemTotal"] - mem["MemAvailable"], shutil.disk_usage("/")
+    rows = [("OS", "Arch Linux"), ("KERNEL", os.uname().release), ("WM", "bspwm"), ("THEME", "Desert Matrix"),
+            ("SHELL", Path(os.environ.get("SHELL", "sh")).name), ("PKGS", shell("pacman -Qq | wc -l") or "?"),
+            ("CPU", re.sub(r"\((R|TM)\)|CPU|@.*", "", cpu[1]).strip() if cpu else "?"),
+            ("RAM", f"{used / 1048576:.1f} / {mem['MemTotal'] / 1048576:.0f} GB"),
+            ("DISK", f"{disk.used / 2 ** 30:.0f} / {disk.total / 2 ** 30:.0f} GB"),
+            ("UPTIME", f"{up // 3600}h {up % 3600 // 60:02}m")]
+    return rows, used / mem["MemTotal"], disk.used / disk.total
+
+
+def scramble(text, p):
+    done = int(p * (len(text) + 4)) - 4
+    return "".join(ch if i <= done or ch == " " else random.choice("#%&@$?<>/01") for i, ch in enumerate(text))
+
+
+def bar(share, size=22):
+    full = round(share * size)
+    return paint(GOLD, "━" * full) + paint(DARK, "━" * (size - full))
+
+
+def picture(t, rows, shares, rain, wide):
+    glitch = t > 1.5 and (t % 3.7 < .28 or 1.5 < t < 1.75)
+    info = ["", paint(PALE, "\x1b[1m" + scramble("D E S E R T   M A T R I X", t - .5) + "\x1b[22m"),
+            paint(DARK, "─" * 34 * min(1, max(0, int((t - .4) * 9))))[:60]]
+    for i, (name, value) in enumerate(rows):
+        p = (t - .7 - i * .07) / .5
+        info.append("" if p <= 0 else paint(SAND, f"{scramble(name, p):<9}") + paint(PALE, scramble(value, p)))
+    if t > 1.5:
+        info += ["", paint(SAND, "RAM  ") + bar(shares[0] * min(1, (t - 1.5) * 2)),
+                 paint(SAND, "DISK ") + bar(shares[1] * min(1, (t - 1.5) * 2))]
+    lines = []
+    for y, row in enumerate(SHAPE):
+        come = min(1, max(0, (t - .1 - (len(SHAPE) - y) * .02) / .55))
+        shift = round((1 - come) ** 3 * (30 if y % 2 else -30))
+        if glitch and random.random() > .62:
+            shift += random.randint(-6, 6)
+        cells = []
+        for x in range(WIDTH + 4):
+            k = x - 2 - shift
+            if come > 0 and 0 <= k < len(row) and row[k] != " ":
+                near = abs((x + y * 1.6 - t * 26) % 90) < 5
+                cells.append(paint(PALE if near else SAND if glitch and random.random() > .7 else GOLD,
+                                   random.choice(DIGITS) if near or come < 1 or glitch or random.random() > .97
+                                   else DIGITS[(x * 7 + y * 3) % 10]))
+            elif rain and (y - t * (5 + x * 37 % 7) + x * 13) % 23 < 2:
+                cells.append(paint(DARK, DIGITS[(x + y + int(t * 6)) % 10]))
+            else:
+                cells.append(" ")
+        side = info[y] if wide and y < len(info) else ""
+        # Reset per cell, or terminals reorder Arabic numerals.
+        lines.append("\x1b[0m " + "".join(cells) + "   " + side + "\x1b[0m\x1b[K")
+    return "\n".join(lines)
+
+
+def main():
+    rows, *shares = facts()
+    live = "--live" in sys.argv
+    size = shutil.get_terminal_size()
+    wide = size.columns >= WIDTH + 46
+    if not sys.stdout.isatty():
+        print(picture(60.0, rows, shares, False, True))
+        return
+    sys.stdout.write("\x1b[?25l\n")
+    begin, first = time.monotonic(), True
+    try:
+        while live or time.monotonic() - begin < 2.6:
+            frame = picture(time.monotonic() - begin, rows, shares, live, wide)
+            sys.stdout.write(("" if first else f"\x1b[{len(SHAPE) - 1}F") + frame)
+            sys.stdout.flush()
+            first = False
+            time.sleep(1 / 24)
+        sys.stdout.write(f"\x1b[{len(SHAPE) - 1}F" + picture(63.0, rows, shares, False, wide))
+    except KeyboardInterrupt:
+        pass
+    finally:
+        sys.stdout.write("\x1b[0m\x1b[?25h\n\n")
+
+
+if __name__ == "__main__":
+    main()

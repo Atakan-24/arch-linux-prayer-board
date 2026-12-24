@@ -1,10 +1,12 @@
 # Arch Ricing Prayer Times · Gebetstafel für Linux
 
-[![Komplettes Desktop-Ricing, live unter Arch Linux aufgenommen](docs/media/full-riceing-live.gif)](https://atakan-24.github.io/arch-linux-prayer-board/desktop/beelink-live.mp4)
+[![Desert Matrix 2.0 unter Arch Linux](docs/media/desktop-2/hero.gif)](https://atakan-24.github.io/arch-linux-prayer-board/desktop/)
 
-**Download:** [Gebetstafel 0.5.1](../../releases/tag/v0.5.1) · [Komplettes Desktop-Ricing v1.0.0 (ZIP)](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/prayer-time-full-riceing-v1.0.0/prayer-time-full-riceing.zip) · **Ansehen:** [Desktop-Video](https://atakan-24.github.io/arch-linux-prayer-board/desktop/) · **Installieren:** [Gebetstafel](#installation-unter-linux) · [Desktop-Paket](DESKTOP.md) · [Hermes Desktop](hermes-suite/README.md) · [English](README.md)
+**Neu: [Desert Matrix 2.0](desktop/README.md)**, ein kompletter bspwm-Desktop. Der Hintergrund ist sein eigener Quellcode, in dem die Restzeit bis zum Gebet versteckt ist. Dazu sechs Übergänge, Farbthemen, eine Quran-App und ein MCP-Server für Coding-Agenten. Die Anleitung ist auf Englisch.
 
-**Stand:** Die Gebetstafel (v0.5.1) ist der stabile Teil. Das komplette Desktop-Ricing für bspwm/X11 und die optionale [Desktop-Oberfläche](desktop-ui) sind neuer und bisher nur begrenzt unter Arch Linux getestet. [Idee vorschlagen](https://github.com/Atakan-24/arch-linux-prayer-board/issues/new?template=ricing-idea.md).
+**Ansehen:** [Desktop-Video](https://atakan-24.github.io/arch-linux-prayer-board/desktop/) · **Installieren:** [Desktop 2.0](desktop/README.md#install) · [Gebetstafel](#installation-unter-linux) · [Hermes Desktop](hermes-suite/README.md) · **Download:** [Desktop 2.0](../../releases/tag/desert-matrix-v2.0.0) · [Gebetstafel 0.5.1](../../releases/tag/v0.5.1) · [English](README.md)
+
+**Stand:** Die Gebetstafel (v0.5.1) ist der stabile Teil. Desktop 2.0 ist neu und braucht Arch Linux mit bspwm unter X11. [Idee vorschlagen](https://github.com/Atakan-24/arch-linux-prayer-board/issues/new?template=ricing-idea.md).
 
 Eine Gebetstafel für den Arch-Linux-Desktop: Im Hintergrund laufen die Gebetszeiten mit, vor der Tafel kannst du ganz normal arbeiten. Die Vollbildansicht öffnest du über den Anwendungsstarter; der Knopf **Prayer Time** im Beispielbild ist Teil des persönlichen Panels.
 

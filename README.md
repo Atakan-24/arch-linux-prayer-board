@@ -1,10 +1,12 @@
 # Arch Ricing Prayer Times
 
-[![Full desktop ricing recorded live on Arch Linux](docs/media/full-riceing-live.gif)](https://atakan-24.github.io/arch-linux-prayer-board/desktop/beelink-live.mp4)
+[![Desert Matrix 2.0 on Arch Linux](docs/media/desktop-2/hero.gif)](https://atakan-24.github.io/arch-linux-prayer-board/desktop/)
 
-**Download:** [Prayer board 0.5.1](../../releases/tag/v0.5.1) · [Full desktop ricing v1.0.0 (ZIP)](https://github.com/Atakan-24/arch-linux-prayer-board/releases/download/prayer-time-full-riceing-v1.0.0/prayer-time-full-riceing.zip) · **Watch:** [desktop tour](https://atakan-24.github.io/arch-linux-prayer-board/desktop/) · **Install:** [prayer board](#install-on-linux) · [desktop suite](DESKTOP.md) · [Hermes Desktop](hermes-suite/README.md) · [Deutsch](README.de.md)
+**New: [Desert Matrix 2.0](desktop/README.md)**, a full bspwm desktop. The wallpaper is its own source code with the prayer countdown hidden in it. Six workspace transitions, themes, a Quran app and an [MCP server](desktop/README.md#mcp-server-for-coding-agents) for coding agents.
 
-**Status:** the prayer board (v0.5.1) is the stable part. The full desktop ricing for bspwm/X11 and the optional [desktop UI](desktop-ui) are newer and have only limited testing on Arch Linux. [Suggest an idea](https://github.com/Atakan-24/arch-linux-prayer-board/issues/new?template=ricing-idea.md).
+**Watch:** [desktop tour](https://atakan-24.github.io/arch-linux-prayer-board/desktop/) · **Install:** [desktop 2.0](desktop/README.md#install) · [prayer board](#install-on-linux) · [Hermes Desktop](hermes-suite/README.md) · **Download:** [desktop 2.0](../../releases/tag/desert-matrix-v2.0.0) · [prayer board 0.5.1](../../releases/tag/v0.5.1) · [Deutsch](README.de.md)
+
+**Status:** the prayer board (v0.5.1) is the stable part. Desktop 2.0 is new and needs Arch Linux with bspwm on X11. [Suggest an idea](https://github.com/Atakan-24/arch-linux-prayer-board/issues/new?template=ricing-idea.md).
 
 A customizable Islamic prayer times wallpaper and widget for Arch Linux desktop ricing (bspwm/X11 and supported Wayland sessions). Open the full-screen board to change location, read the countdown or practise Arabic numerals. The timetable comes from the Fazilet Calendar; Cairo is the initial city.
 

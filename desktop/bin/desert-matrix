@@ -1,0 +1,223 @@
+#!/usr/bin/python3
+"""Desert Matrix control command.
+
+desert-matrix start | stop | restart | status [deck|scene|azan]
+desert-matrix logs [deck|scene|azan]
+desert-matrix settings             background, theme, transitions
+desert-matrix city [germany/berlin]  show or set the city for prayer times
+desert-matrix extras quran [en.sahih]  download the Quran text and a translation
+desert-matrix extras azan          download azan recordings from archive.org
+desert-matrix mcp                  run the MCP server (your agent starts this)
+desert-matrix doctor               check what is missing
+"""
+import fcntl
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+HOME = Path.home()
+ROOT = HOME / ".local/share/desert-matrix"
+STATE = HOME / ".local/state/desert-matrix"
+RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+PARTS = {"scene": ROOT / "scene/scene.py", "deck": ROOT / "deck/deck.py", "azan": ROOT / "azan/azan.py"}
+VOICES = ("Mishary_Rashid_al_Afasy_Fajr_Adhan", "Nasser_al_Qatami_Adhan", "Ahmed_al_Imadi_Adhan",
+          "Majed_al_Hamathani_Adhan", "Mokhtar_Hadj_Slimane_Adhan")
+NEEDED = {"bspc": "bspwm", "picom": "picom", "xdotool": "xdotool", "xprop": "xorg-xprop", "curl": "curl", "mpv": "mpv",
+          "ffprobe": "ffmpeg", "i3lock": "i3lock", "maim": "maim", "slop": "slop", "xclip": "xclip",
+          "xdg-user-dir": "xdg-user-dirs", "notify-send": "libnotify", "nmcli": "networkmanager"}
+
+
+def pid(part):
+    try:
+        number = int((RUNTIME / f"desert-matrix-{part}.lock").read_text())
+        return number if str(PARTS[part]).encode() in Path(f"/proc/{number}/cmdline").read_bytes() else None
+    except (OSError, ValueError):
+        return None
+
+
+def keep(part):
+    """Runs one part and starts it again after a crash. Gives up after five crashes within a minute."""
+    crashes, begin = [], time.monotonic()
+    while True:
+        code = subprocess.run(["/usr/bin/python3", "-B", str(PARTS[part])]).returncode
+        if code in (0, -signal.SIGTERM):
+            return 0
+        now = time.monotonic()
+        crashes = [t for t in crashes if now - t < 60] + [now]
+        print(f"{part} ended with code {code}", file=sys.stderr, flush=True)
+        if now - begin < 5 or len(crashes) >= 5:
+            return 1  # Broken from the start, or a crash loop.
+        time.sleep(1)
+
+
+def keeper(part):
+    try:
+        number = int((RUNTIME / f"desert-matrix-{part}.keeper").read_text())
+        return number if f"_keep\0{part}".encode() in Path(f"/proc/{number}/cmdline").read_bytes() else None
+    except (OSError, ValueError):
+        return None
+
+
+def start(part):
+    if pid(part) or keeper(part):
+        return print(f"{part}: already running")
+    STATE.mkdir(parents=True, exist_ok=True)
+    log = STATE / f"{part}.log"
+    if log.exists() and log.stat().st_size > 500_000:
+        log.replace(log.with_suffix(".old"))
+    with log.open("ab") as out:
+        child = subprocess.Popen(["/usr/bin/python3", "-B", __file__, "_keep", part], stdin=subprocess.DEVNULL, stdout=out,
+                                 stderr=out, start_new_session=True, env={**os.environ, "GDK_BACKEND": "x11"})
+    (RUNTIME / f"desert-matrix-{part}.keeper").write_text(str(child.pid))
+    for _ in range(60):
+        time.sleep(.1)
+        if child.poll() is not None:
+            print(f"{part}: failed to start, see: desert-matrix logs {part}")
+            return 1
+        if pid(part):
+            print(f"{part}: started")
+            return 0
+    print(f"{part}: no answer yet, see: desert-matrix logs {part}")
+    return 1
+
+
+def stop(part):
+    watcher = keeper(part)
+    if watcher:
+        os.kill(watcher, signal.SIGTERM)  # first, or it would bring the part back
+    number = pid(part)
+    if not number:
+        return print(f"{part}: not running")
+    os.kill(number, signal.SIGTERM)
+    for _ in range(50):
+        time.sleep(.1)
+        if pid(part) is None:
+            return print(f"{part}: stopped")
+    os.kill(number, signal.SIGKILL)
+    print(f"{part}: killed")
+
+
+def doctor():
+    bad = 0
+    missing = sorted({package for name, package in NEEDED.items() if not shutil.which(name)})
+    for module, version, package in (("Gtk", "3.0", "gtk3"), ("Wnck", "3.0", "libwnck3"), ("Rsvg", "2.0", "librsvg"),
+                                     ("PangoCairo", "1.0", "pango"), ("NM", "1.0", "libnm")):
+        code = f"import gi;gi.require_version('{module}','{version}');from gi.repository import {module}"
+        if subprocess.run(["/usr/bin/python3", "-c", code], capture_output=True).returncode:
+            missing.append(package)
+    if subprocess.run(["/usr/bin/python3", "-c", "import cairo"], capture_output=True).returncode:
+        missing.append("python-cairo")
+    if missing:
+        bad = 1
+        print("Missing packages:\n  sudo pacman -S --needed " + " ".join(dict.fromkeys(missing)))
+    session = os.environ.get("XDG_SESSION_TYPE", "")
+    if session == "wayland" or os.environ.get("WAYLAND_DISPLAY"):
+        bad = 1
+        print("This is a Wayland session. Desert Matrix needs X11 with bspwm.")
+    if shutil.which("bspc") and subprocess.run(["bspc", "query", "-M"], capture_output=True).returncode:
+        bad = 1
+        print("bspwm is not running.")
+    if subprocess.run(["pgrep", "-x", "picom"], stdout=subprocess.DEVNULL).returncode:
+        print("picom is not running. Transitions need a compositor.")
+    if subprocess.run(["pgrep", "-x", "polybar"], stdout=subprocess.DEVNULL).returncode == 0:
+        print("polybar is running. It will overlap with the Desert Matrix bars.")
+    if not (ROOT / "quran/data/quran.json").exists():
+        print("Quran text is not downloaded yet: desert-matrix extras quran")
+    if not any((ROOT / "azan/voices").glob("*.mp3")):
+        print("No azan recordings yet, the card stays silent: desert-matrix extras azan")
+    print("Problems found." if bad else "Everything needed is installed.")
+    return bad
+
+
+def extras(args):
+    if args[:1] == ["quran"]:
+        return subprocess.run(["/usr/bin/python3", "-B", str(ROOT / "quran/fetch.py"), *args[1:2]]).returncode
+    if args[:1] == ["azan"]:
+        folder = ROOT / "azan/voices"
+        folder.mkdir(parents=True, exist_ok=True)
+        for name in VOICES:
+            target = folder / f"{name}.mp3"
+            if target.exists():
+                continue
+            print("Downloading", name)
+            part = target.with_suffix(".part")
+            with urllib.request.urlopen(f"https://archive.org/download/adhan.notifications/{name}.mp3", timeout=60) as reply, \
+                    part.open("wb") as out:
+                shutil.copyfileobj(reply, out)
+            part.replace(target)
+        return 0
+    print("Usage: desert-matrix extras quran|azan")
+    return 2
+
+
+def city(args):
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(ROOT / "prayer"))
+    import data
+    if not args:
+        data.sync_city()
+        return print(data.CITY)
+    try:
+        print("Prayer times for", *data.choose_city(f"https://fazilettakvimi.com/en/prayer-times/{args[0]}/"))
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        import difflib
+        print("Could not set the city:", error)
+        places = json.loads((ROOT / "prayer/city-list.json").read_text())
+        towns = {f"{country}/{town}": town for country, names in places.items() for town in names}
+        word = args[0].lower().split("/")[-1]
+        close = set(difflib.get_close_matches(word, towns.values(), 5, .7))
+        hits = [place for place, town in towns.items() if word in town or town in close][:12]
+        if hits:
+            print("Did you mean:", ", ".join(hits))
+        return 1
+
+
+def main():
+    args = sys.argv[1:]
+    command = args[0] if args else ""
+    if command == "mcp":
+        os.execv("/usr/bin/python3", ["/usr/bin/python3", "-B", str(ROOT / "mcp/server.py")])
+    if command == "_keep" and args[1:2] and args[1] in PARTS:
+        return keep(args[1])
+    if command == "doctor":
+        return doctor()
+    if command == "extras":
+        return extras(args[1:])
+    if command == "city":
+        return city(args[1:])
+    if command == "settings":
+        return subprocess.run(["/usr/bin/python3", "-B", str(PARTS["scene"]), "settings"]).returncode
+    wanted = args[1:] or list(PARTS)
+    if command not in ("start", "stop", "restart", "status", "logs") or not set(wanted) <= set(PARTS):
+        print(__doc__.strip())
+        return 0 if command in ("", "help", "--help", "-h") else 2
+    if command == "status":
+        for part in wanted:
+            print(f"{part}: {'running, pid ' + str(pid(part)) if pid(part) else 'stopped'}")
+        return 0
+    if command == "logs":
+        for part in wanted:
+            log = STATE / f"{part}.log"
+            lines = log.read_text(errors="replace").splitlines()[-40:] if log.exists() else []
+            print(f"== {part}", *[r for r in lines if "Deprecat" not in r], sep="\n")
+        return 0
+    RUNTIME.mkdir(parents=True, exist_ok=True)
+    with open(RUNTIME / "desert-matrix-control.lock", "a") as lock:  # one start or stop at a time
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        problems = 0
+        for part in wanted:
+            if command in ("stop", "restart"):
+                stop(part)
+            if command in ("start", "restart"):
+                problems |= start(part) or 0
+    return problems
+
+
+if __name__ == "__main__":
+    sys.exit(main())
