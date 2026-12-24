@@ -30,6 +30,10 @@ A bspwm desktop for Arch Linux where the wallpaper is the desktop's own source c
 |---|---|
 | ![Wi-Fi](../docs/media/desktop-2/wifi.png) | ![Lock screen](../docs/media/desktop-2/lock.png) |
 
+| Matrix green | A scene written through MCP |
+|---|---|
+| ![Green theme](../docs/media/desktop-2/theme-green.png) | ![Scene add-on](../docs/media/desktop-2/scene-addon.png) |
+
 The networks in the Wi-Fi picture are invented demo names.
 
 ## Install
